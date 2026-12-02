@@ -70,6 +70,8 @@ func main() {
 	)
 
 	doctorSvc := service.NewDoctorService(repository.NewDoctorRepository(pool), userRepo)
+	scheduleRepo := repository.NewScheduleRepository(pool)
+	scheduleSvc := service.NewScheduleService(scheduleRepo, repository.NewDoctorRepository(pool))
 
 	// 4. Fiber + error handler terpusat.
 	app := fiber.New(fiber.Config{ErrorHandler: route.ErrorHandler})
@@ -80,11 +82,12 @@ func main() {
 	}
 	middleware.RegisterHTTP(app, logger, allowedOrigins)
 	route.Register(app, route.Dependencies{
-		Pool:          pool,
-		JWT:           jwtManager,
-		AuthService:   authSvc,
-		DoctorService: doctorSvc,
-		Permissions:   permissionSet,
+		Pool:            pool,
+		JWT:             jwtManager,
+		AuthService:     authSvc,
+		DoctorService:   doctorSvc,
+		Permissions:     permissionSet,
+		ScheduleService: scheduleSvc,
 	})
 
 	// 5. Jalankan server + graceful shutdown.
