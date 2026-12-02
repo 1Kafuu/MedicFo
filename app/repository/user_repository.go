@@ -14,8 +14,10 @@ import (
 // Sentinel error repository — service yang menerjemahkannya menjadi
 // error HTTP.
 var (
-	ErrNotFound  = errors.New("resource not found")
-	ErrDuplicate = errors.New("resource already exists")
+	ErrNotFound        = errors.New("resource not found")
+	ErrDuplicate       = errors.New("resource already exists")
+	ErrVersionConflict = errors.New("schedule version conflict")
+	ErrQuotaExceeded   = errors.New("schedule quota conflict")
 )
 
 type UserRepository interface {
