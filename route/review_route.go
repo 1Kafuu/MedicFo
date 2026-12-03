@@ -39,6 +39,24 @@ func RegisterReview(api fiber.Router, deps Dependencies) {
 		markReviewHelpful(deps.ReviewService))
 }
 
+// createDoctorReview godoc
+//
+// @Summary      Memberikan ulasan dan rating dokter
+// @Description  Akses: patient (permission review:create). Rating 1-5, maksimal 1 ulasan per pasien per dokter.
+// @Tags         reviews
+// @Accept       json
+// @Produce      json
+// @Param        id    path      int                        true  "ID dokter"
+// @Param        body  body      model.CreateReviewRequest  true  "Data ulasan dan rating"
+// @Success      201   {object}  helper.WebResponse{data=model.DoctorReview}
+// @Failure      400   {object}  helper.ErrorResponse  "Validasi gagal"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Tidak memiliki izin"
+// @Failure      404   {object}  helper.ErrorResponse  "Dokter tidak ditemukan"
+// @Failure      409   {object}  helper.ErrorResponse  "Pasien sudah pernah mengulas dokter ini"
+// @Failure      503   {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /doctors/{id}/reviews [post]
 func createDoctorReview(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -64,6 +82,21 @@ func createDoctorReview(svc *service.ReviewService) fiber.Handler {
 	}
 }
 
+// listDoctorReviews godoc
+//
+// @Summary      Daftar ulasan dokter
+// @Description  Akses: publik. Mendukung filter tag dan cursor pagination.
+// @Tags         reviews
+// @Produce      json
+// @Param        id      path      int     true   "ID dokter"
+// @Param        tag     query     string  false  "Filter berdasarkan tag"
+// @Param        before  query     string  false  "Cursor ObjectId halaman berikutnya"
+// @Param        limit   query     int     false  "Batas jumlah per halaman (1-50)"  default(10)
+// @Success      200     {object}  helper.WebResponse{data=model.ReviewPage}
+// @Failure      400     {object}  helper.ErrorResponse  "Parameter tidak valid"
+// @Failure      404     {object}  helper.ErrorResponse  "Dokter tidak ditemukan"
+// @Failure      503     {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Router       /doctors/{id}/reviews [get]
 func listDoctorReviews(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		doctorID, err := strconv.ParseInt(c.Params("id"), 10, 64)
@@ -84,6 +117,20 @@ func listDoctorReviews(svc *service.ReviewService) fiber.Handler {
 	}
 }
 
+// listMyReviews godoc
+//
+// @Summary      Daftar ulasan milik pasien yang sedang login
+// @Description  Akses: patient/doctor/admin (permission review:read).
+// @Tags         reviews
+// @Produce      json
+// @Param        limit   query     int     false  "Batas jumlah per halaman (1-50)"  default(10)
+// @Param        before  query     string  false  "Cursor ObjectId halaman berikutnya"
+// @Success      200     {object}  helper.WebResponse{data=model.ReviewPage}
+// @Failure      400     {object}  helper.ErrorResponse  "Parameter tidak valid"
+// @Failure      401     {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      503     {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reviews/mine [get]
 func listMyReviews(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -99,6 +146,18 @@ func listMyReviews(svc *service.ReviewService) fiber.Handler {
 	}
 }
 
+// getReviewByID godoc
+//
+// @Summary      Detail ulasan berdasarkan ID
+// @Description  Akses: publik. Mengambil detail satu ulasan beserta balasannya.
+// @Tags         reviews
+// @Produce      json
+// @Param        id   path      string  true  "ObjectId ulasan (24 hex)"
+// @Success      200  {object}  helper.WebResponse{data=model.DoctorReview}
+// @Failure      400  {object}  helper.ErrorResponse  "ID tidak valid"
+// @Failure      404  {object}  helper.ErrorResponse  "Ulasan tidak ditemukan"
+// @Failure      503  {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Router       /reviews/{id} [get]
 func getReviewByID(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		review, err := svc.GetByID(c.Context(), c.Params("id"))
@@ -109,6 +168,24 @@ func getReviewByID(svc *service.ReviewService) fiber.Handler {
 	}
 }
 
+// replyReview godoc
+//
+// @Summary      Membalas ulasan pasien
+// @Description  Akses: doctor (permission review:reply). Dokter hanya dapat membalas ulasan untuk profilnya sendiri.
+// @Tags         reviews
+// @Accept       json
+// @Produce      json
+// @Param        id    path      string                    true  "ObjectId ulasan (24 hex)"
+// @Param        body  body      model.ReplyReviewRequest  true  "Isi balasan"
+// @Success      201   {object}  helper.WebResponse{data=model.DoctorReview}
+// @Failure      400   {object}  helper.ErrorResponse  "Validasi gagal"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Tidak memiliki izin atau bukan dokter terkait"
+// @Failure      404   {object}  helper.ErrorResponse  "Ulasan tidak ditemukan"
+// @Failure      409   {object}  helper.ErrorResponse  "Batas maksimal balasan tercapai"
+// @Failure      503   {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reviews/{id}/replies [post]
 func replyReview(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -129,6 +206,21 @@ func replyReview(svc *service.ReviewService) fiber.Handler {
 	}
 }
 
+// markReviewHelpful godoc
+//
+// @Summary      Menandai ulasan sebagai helpful
+// @Description  Akses: pengguna terautentikasi. Mencegah penilaian ulang oleh pengguna yang sama maupun pada ulasan sendiri.
+// @Tags         reviews
+// @Produce      json
+// @Param        id   path      string  true  "ObjectId ulasan (24 hex)"
+// @Success      200  {object}  helper.WebResponse{data=model.DoctorReview}
+// @Failure      400  {object}  helper.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      404  {object}  helper.ErrorResponse  "Ulasan tidak ditemukan"
+// @Failure      409  {object}  helper.ErrorResponse  "Sudah menilai helpful atau ulasan milik sendiri"
+// @Failure      503  {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reviews/{id}/helpful [post]
 func markReviewHelpful(svc *service.ReviewService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)

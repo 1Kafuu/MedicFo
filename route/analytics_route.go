@@ -29,6 +29,24 @@ func RegisterAnalytics(api fiber.Router, deps Dependencies) {
 		getDoctorRatingsReport(deps.AnalyticsService))
 }
 
+// getTopDiagnoses godoc
+//
+// @Summary      Statistik diagnosis penyakit dan rekap periode
+// @Description  Akses: doctor dan admin (permission report:read). Menggunakan MongoDB Aggregation Pipeline ($match + $facet).
+// @Tags         analytics
+// @Produce      json
+// @Param        limit      query     int     false  "Batas jumlah top diagnosis (1-50)"  default(10)
+// @Param        from       query     string  false  "Tanggal awal (YYYY-MM-DD)"
+// @Param        to         query     string  false  "Tanggal akhir (YYYY-MM-DD)"
+// @Param        period     query     string  false  "Unit periode rekap: day atau month"  default(day)
+// @Param        doctor_id  query     int     false  "Filter berdasarkan ID dokter"
+// @Success      200        {object}  helper.WebResponse{data=model.DiagnosisReport}
+// @Failure      400        {object}  helper.ErrorResponse  "Parameter tanggal atau periode tidak valid"
+// @Failure      401        {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403        {object}  helper.ErrorResponse  "Hanya doctor dan admin yang dapat mengakses"
+// @Failure      503        {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reports/top-diagnoses [get]
 func getTopDiagnoses(svc *service.AnalyticsService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -57,10 +75,44 @@ func getTopDiagnoses(svc *service.AnalyticsService) fiber.Handler {
 	}
 }
 
+// getMedicalRecordsSummary godoc
+//
+// @Summary      Ringkasan rekam medis dan rekap diagnosis per periode
+// @Description  Akses: doctor dan admin (permission report:read). Menggunakan MongoDB Aggregation Pipeline.
+// @Tags         analytics
+// @Produce      json
+// @Param        limit      query     int     false  "Batas jumlah diagnosis (1-50)"  default(10)
+// @Param        from       query     string  false  "Tanggal awal (YYYY-MM-DD)"
+// @Param        to         query     string  false  "Tanggal akhir (YYYY-MM-DD)"
+// @Param        period     query     string  false  "Unit periode rekap: day atau month"  default(day)
+// @Param        doctor_id  query     int     false  "Filter berdasarkan ID dokter"
+// @Success      200        {object}  helper.WebResponse{data=model.DiagnosisReport}
+// @Failure      400        {object}  helper.ErrorResponse  "Parameter tanggal atau periode tidak valid"
+// @Failure      401        {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403        {object}  helper.ErrorResponse  "Hanya doctor dan admin yang dapat mengakses"
+// @Failure      503        {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reports/medical-records/summary [get]
 func getMedicalRecordsSummary(svc *service.AnalyticsService) fiber.Handler {
 	return getTopDiagnoses(svc)
 }
 
+// getDoctorRatingsReport godoc
+//
+// @Summary      Ringkasan rating dan jumlah ulasan per dokter
+// @Description  Akses: doctor dan admin (permission report:read). Menggunakan MongoDB Aggregation Pipeline ($facet).
+// @Tags         analytics
+// @Produce      json
+// @Param        doctor_id  query     int     false  "Filter berdasarkan ID dokter"
+// @Param        from       query     string  false  "Tanggal awal (YYYY-MM-DD)"
+// @Param        to         query     string  false  "Tanggal akhir (YYYY-MM-DD)"
+// @Success      200        {object}  helper.WebResponse{data=model.DoctorRatingsReport}
+// @Failure      400        {object}  helper.ErrorResponse  "Parameter tanggal atau doctor_id tidak valid"
+// @Failure      401        {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403        {object}  helper.ErrorResponse  "Hanya doctor dan admin yang dapat mengakses"
+// @Failure      503        {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /reports/doctor-ratings [get]
 func getDoctorRatingsReport(svc *service.AnalyticsService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -87,6 +139,18 @@ func getDoctorRatingsReport(svc *service.AnalyticsService) fiber.Handler {
 	}
 }
 
+// getDoctorReviewSummary godoc
+//
+// @Summary      Ringkasan rating dan tag terpopuler satu dokter
+// @Description  Akses: publik. Mengembalikan rata-rata rating, jumlah ulasan, distribusi bintang 1-5, dan tag terpopuler dokter.
+// @Tags         reviews
+// @Produce      json
+// @Param        id   path      int  true  "ID dokter"
+// @Success      200  {object}  helper.WebResponse{data=model.DoctorRatingsReport}
+// @Failure      400  {object}  helper.ErrorResponse  "ID dokter tidak valid"
+// @Failure      404  {object}  helper.ErrorResponse  "Dokter tidak ditemukan"
+// @Failure      503  {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Router       /doctors/{id}/reviews/summary [get]
 func getDoctorReviewSummary(svc *service.AnalyticsService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		doctorID, err := strconv.ParseInt(c.Params("id"), 10, 64)
