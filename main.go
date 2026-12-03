@@ -41,6 +41,31 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
+
+	mongoClient, err := database.NewMongoClient(context.Background())
+	if err != nil {
+		logger.Error("gagal terhubung ke MongoDB", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mongoClient.Disconnect(ctx)
+	}()
+	mongoDB := mongoClient.Database(config.GetENV("MONGO_DATABASE", "medicfo_backend"))
+
+	medicalRecordRepo := repository.NewMedicalRecordRepository(mongoDB)
+	if err := medicalRecordRepo.EnsureIndexes(context.Background()); err != nil {
+		logger.Error("gagal membuat index medical_records", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	reviewRepo := repository.NewReviewRepository(mongoDB)
+	if err := reviewRepo.EnsureIndexes(context.Background()); err != nil {
+		logger.Error("gagal membuat index doctor_reviews", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	analyticsRepo := repository.NewAnalyticsRepository(mongoDB)
+
 	permissionRepo := repository.NewPermissionRepository(pool)
 	rawPermissions, err := permissionRepo.ListRolePermissions(context.Background())
 	if err != nil {
@@ -69,9 +94,20 @@ func main() {
 		refreshTTL,
 	)
 
-	doctorSvc := service.NewDoctorService(repository.NewDoctorRepository(pool), userRepo)
+	doctorRepo := repository.NewDoctorRepository(pool)
+	doctorSvc := service.NewDoctorService(doctorRepo, userRepo)
 	scheduleRepo := repository.NewScheduleRepository(pool)
-	scheduleSvc := service.NewScheduleService(scheduleRepo, repository.NewDoctorRepository(pool))
+	scheduleSvc := service.NewScheduleService(scheduleRepo, doctorRepo)
+	appointmentLookupRepo := repository.NewAppointmentLookupRepository(pool)
+	medicalRecordSvc := service.NewMedicalRecordService(
+		medicalRecordRepo,
+		doctorRepo,
+		userRepo,
+		appointmentLookupRepo,
+		permissionSet,
+	)
+	reviewSvc := service.NewReviewService(reviewRepo, doctorRepo)
+	analyticsSvc := service.NewAnalyticsService(analyticsRepo, doctorRepo, permissionSet)
 
 	// 4. Fiber + error handler terpusat.
 	app := fiber.New(fiber.Config{ErrorHandler: route.ErrorHandler})
@@ -82,12 +118,15 @@ func main() {
 	}
 	middleware.RegisterHTTP(app, logger, allowedOrigins)
 	route.Register(app, route.Dependencies{
-		Pool:            pool,
-		JWT:             jwtManager,
-		AuthService:     authSvc,
-		DoctorService:   doctorSvc,
-		Permissions:     permissionSet,
-		ScheduleService: scheduleSvc,
+		Pool:                 pool,
+		JWT:                  jwtManager,
+		AuthService:          authSvc,
+		DoctorService:        doctorSvc,
+		Permissions:          permissionSet,
+		ScheduleService:      scheduleSvc,
+		MedicalRecordService: medicalRecordSvc,
+		ReviewService:        reviewSvc,
+		AnalyticsService:     analyticsSvc,
 	})
 
 	// 5. Jalankan server + graceful shutdown.
