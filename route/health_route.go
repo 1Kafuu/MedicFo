@@ -10,6 +10,15 @@ import (
 	"medicfo/helper"
 )
 
+// healthCheck godoc
+//
+// @Summary      Health check server dan PostgreSQL
+// @Description  Akses: publik. Memeriksa kesiapan HTTP server dan koneksi PostgreSQL dengan timeout 2 detik.
+// @Tags         health
+// @Produce      json
+// @Success      200  {object}  helper.WebResponse
+// @Failure      503  {object}  helper.ErrorResponse  "PostgreSQL tidak tersedia"
+// @Router       /health [get]
 func healthCheck(pool *pgxpool.Pool) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
