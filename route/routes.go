@@ -9,12 +9,13 @@ import (
 )
 
 type Dependencies struct {
-	Pool            *pgxpool.Pool
-	JWT             *helper.JWTManager
-	AuthService     *service.AuthService
-	DoctorService   *service.DoctorService
-	Permissions     *helper.PermissionSet
-	ScheduleService *service.ScheduleService
+	Pool                 *pgxpool.Pool
+	JWT                  *helper.JWTManager
+	AuthService          *service.AuthService
+	DoctorService        *service.DoctorService
+	Permissions          *helper.PermissionSet
+	ScheduleService      *service.ScheduleService
+	MedicalRecordService *service.MedicalRecordService
 }
 
 // Register memasang seluruh API di bawah /api/v1.
@@ -24,6 +25,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	RegisterAuth(api, deps)
 	RegisterDoctor(api, deps)
 	RegisterSchedule(api, deps)
+	RegisterMedicalRecord(api, deps)
 	// FT-05: RegisterAppointment(api, deps.AppointmentService)
 }
 
