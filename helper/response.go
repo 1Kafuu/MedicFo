@@ -27,6 +27,13 @@ type ErrorDetail struct {
 	Detail string `json:"detail"`
 }
 
+// ErrorResponse merepresentasikan bentuk respons error untuk dokumentasi OpenAPI.
+type ErrorResponse struct {
+	Success bool        `json:"success" example:"false"`
+	Message string      `json:"message" example:""`
+	Errors  ErrorDetail `json:"errors"`
+}
+
 // Ok menghasilkan (JSON body, HTTP status) untuk respons sukses.
 func Ok(status int, message string, data any, meta *Meta) (string, int) {
 	return marshal(WebResponse{Success: true, Message: message, Data: data, Meta: meta}), status
