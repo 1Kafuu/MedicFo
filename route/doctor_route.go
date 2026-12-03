@@ -10,11 +10,25 @@ import (
 )
 
 func RegisterDoctor(api fiber.Router, deps Dependencies) {
-	doctors := api.Group("/doctors", middleware.RequireAuth(deps.JWT), middleware.RequireJSON)
-	doctors.Post("/", middleware.RequirePermission(deps.Permissions, "doctor:create"), createDoctor(deps.DoctorService))
-	doctors.Patch("/:id", middleware.RequirePermission(deps.Permissions, "doctor:update"), updateDoctor(deps.DoctorService))
-	doctors.Get("/", middleware.RequirePermission(deps.Permissions, "doctor:list"), listDoctors(deps.DoctorService))
-	doctors.Get("/:id", middleware.RequirePermission(deps.Permissions, "doctor:list"), getDoctor(deps.DoctorService))
+	doctors := api.Group("/doctors")
+	doctors.Post("/",
+		middleware.RequireAuth(deps.JWT),
+		middleware.RequireJSON,
+		middleware.RequirePermission(deps.Permissions, "doctor:create"),
+		createDoctor(deps.DoctorService))
+	doctors.Patch("/:id",
+		middleware.RequireAuth(deps.JWT),
+		middleware.RequireJSON,
+		middleware.RequirePermission(deps.Permissions, "doctor:update"),
+		updateDoctor(deps.DoctorService))
+	doctors.Get("/",
+		middleware.RequireAuth(deps.JWT),
+		middleware.RequirePermission(deps.Permissions, "doctor:list"),
+		listDoctors(deps.DoctorService))
+	doctors.Get("/:id",
+		middleware.RequireAuth(deps.JWT),
+		middleware.RequirePermission(deps.Permissions, "doctor:list"),
+		getDoctor(deps.DoctorService))
 }
 
 func createDoctor(svc *service.DoctorService) fiber.Handler {
