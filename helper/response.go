@@ -21,8 +21,8 @@ type Meta struct {
 	TotalPages int `json:"total_pages"`
 }
 
-// errBody: isi bagian errors pada respons gagal.
-type errBody struct {
+// ErrorDetail: isi bagian errors pada respons gagal.
+type ErrorDetail struct {
 	Code   string `json:"code"`
 	Detail string `json:"detail"`
 }
@@ -36,7 +36,7 @@ func Ok(status int, message string, data any, meta *Meta) (string, int) {
 func Fail(status int, code, detail string) (string, int) {
 	return marshal(WebResponse{
 		Success: false,
-		Errors:  errBody{Code: code, Detail: detail},
+		Errors:  ErrorDetail{Code: code, Detail: detail},
 	}), status
 }
 
