@@ -31,6 +31,23 @@ func RegisterMedicalRecord(api fiber.Router, deps Dependencies) {
 	records.Get("/:id", getMedicalRecordByID(deps.MedicalRecordService))
 }
 
+// createMedicalRecord godoc
+//
+// @Summary      Membuat rekam medis elektronik (RME)
+// @Description  Akses: doctor (permission medical_record:write). Dokter hanya dapat membuat RME untuk appointment miliknya yang berstatus checked_in atau completed.
+// @Tags         medical-records
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.CreateMedicalRecordRequest  true  "Data rekam medis"
+// @Success      201   {object}  helper.WebResponse{data=model.MedicalRecord}
+// @Failure      400   {object}  helper.ErrorResponse  "Validasi gagal"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Tidak memiliki izin atau bukan dokter pemilik appointment"
+// @Failure      404   {object}  helper.ErrorResponse  "Appointment tidak ditemukan"
+// @Failure      409   {object}  helper.ErrorResponse  "Rekam medis untuk appointment ini sudah ada"
+// @Failure      503   {object}  helper.ErrorResponse  "Koneksi MongoDB atau dependency tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records [post]
 func createMedicalRecord(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -51,6 +68,23 @@ func createMedicalRecord(svc *service.MedicalRecordService) fiber.Handler {
 	}
 }
 
+// updateMedicalRecord godoc
+//
+// @Summary      Memperbarui rekam medis elektronik (RME)
+// @Description  Akses: doctor (permission medical_record:write). Hanya dokter pemilik rekam medis yang dapat mengubahnya.
+// @Tags         medical-records
+// @Accept       json
+// @Produce      json
+// @Param        id    path      string                            true  "ObjectId rekam medis (24 hex)"
+// @Param        body  body      model.UpdateMedicalRecordRequest  true  "Data perubahan rekam medis"
+// @Success      200   {object}  helper.WebResponse{data=model.MedicalRecord}
+// @Failure      400   {object}  helper.ErrorResponse  "ID atau body tidak valid"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Bukan dokter pemilik rekam medis"
+// @Failure      404   {object}  helper.ErrorResponse  "Rekam medis tidak ditemukan"
+// @Failure      503   {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records/{id} [patch]
 func updateMedicalRecord(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -71,6 +105,21 @@ func updateMedicalRecord(svc *service.MedicalRecordService) fiber.Handler {
 	}
 }
 
+// getMedicalRecordByID godoc
+//
+// @Summary      Detail rekam medis berdasarkan ID
+// @Description  Akses: doctor/admin (semua RME) atau patient (hanya RME miliknya sendiri).
+// @Tags         medical-records
+// @Produce      json
+// @Param        id   path      string  true  "ObjectId rekam medis (24 hex)"
+// @Success      200  {object}  helper.WebResponse{data=model.MedicalRecord}
+// @Failure      400  {object}  helper.ErrorResponse  "ID tidak valid"
+// @Failure      401  {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403  {object}  helper.ErrorResponse  "Tidak diizinkan membaca rekam medis pasien lain"
+// @Failure      404  {object}  helper.ErrorResponse  "Rekam medis tidak ditemukan"
+// @Failure      503  {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records/{id} [get]
 func getMedicalRecordByID(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -86,6 +135,21 @@ func getMedicalRecordByID(svc *service.MedicalRecordService) fiber.Handler {
 	}
 }
 
+// getMedicalRecordByAppointment godoc
+//
+// @Summary      Detail rekam medis berdasarkan appointment ID
+// @Description  Akses: doctor/admin (semua RME) atau patient (hanya RME miliknya sendiri).
+// @Tags         medical-records
+// @Produce      json
+// @Param        id   path      int  true  "ID appointment"
+// @Success      200  {object}  helper.WebResponse{data=model.MedicalRecord}
+// @Failure      400  {object}  helper.ErrorResponse  "ID appointment tidak valid"
+// @Failure      401  {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403  {object}  helper.ErrorResponse  "Tidak diizinkan membaca rekam medis pasien lain"
+// @Failure      404  {object}  helper.ErrorResponse  "Rekam medis tidak ditemukan"
+// @Failure      503  {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records/appointment/{id} [get]
 func getMedicalRecordByAppointment(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -106,6 +170,22 @@ func getMedicalRecordByAppointment(svc *service.MedicalRecordService) fiber.Hand
 	}
 }
 
+// listPatientMedicalRecords godoc
+//
+// @Summary      Riwayat rekam medis pasien berdasarkan patient ID
+// @Description  Akses: doctor/admin (semua pasien) atau patient (hanya miliknya sendiri dengan ownership check).
+// @Tags         medical-records
+// @Produce      json
+// @Param        id      path      int     true   "ID pasien"
+// @Param        limit   query     int     false  "Batas jumlah per halaman (1-50)"  default(10)
+// @Param        before  query     string  false  "Cursor ObjectId halaman berikutnya"
+// @Success      200     {object}  helper.WebResponse{data=model.MedicalRecordPage}
+// @Failure      400     {object}  helper.ErrorResponse  "Parameter tidak valid"
+// @Failure      401     {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403     {object}  helper.ErrorResponse  "Tidak diizinkan membaca rekam medis pasien lain"
+// @Failure      503     {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records/patient/{id} [get]
 func listPatientMedicalRecords(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
@@ -132,6 +212,20 @@ func listPatientMedicalRecords(svc *service.MedicalRecordService) fiber.Handler 
 	}
 }
 
+// listMyMedicalRecords godoc
+//
+// @Summary      Riwayat rekam medis milik pasien yang sedang login
+// @Description  Akses: patient. Mengembalikan daftar RME milik pengguna saat ini.
+// @Tags         medical-records
+// @Produce      json
+// @Param        limit   query     int     false  "Batas jumlah per halaman (1-50)"  default(10)
+// @Param        before  query     string  false  "Cursor ObjectId halaman berikutnya"
+// @Success      200     {object}  helper.WebResponse{data=model.MedicalRecordPage}
+// @Failure      400     {object}  helper.ErrorResponse  "Parameter tidak valid"
+// @Failure      401     {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      503     {object}  helper.ErrorResponse  "Koneksi MongoDB tidak tersedia"
+// @Security     BearerAuth
+// @Router       /medical-records/mine [get]
 func listMyMedicalRecords(svc *service.MedicalRecordService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authUser, ok := helper.CurrentUser(c)
