@@ -15,6 +15,7 @@ import (
 	"medicfo/app/service"
 	"medicfo/config"
 	"medicfo/database"
+	_ "medicfo/docs"
 	"medicfo/helper"
 	"medicfo/middleware"
 	"medicfo/route"
@@ -22,6 +23,15 @@ import (
 
 const jwtSecretMinLength = 32
 
+// @title                       MedicFo Backend API
+// @version                     1.0
+// @description                 Sistem Manajemen dan Rekam Medis Rumah Sakit (E-Healthcare Backend) menggunakan Go, Fiber, PostgreSQL, dan MongoDB.
+// @description                 Endpoint terproteksi menggunakan Bearer JWT pada header Authorization.
+// @BasePath                    /api/v1
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Isi dengan format: Bearer <access_token>
 func main() {
 	config.LoadENV()
 	logger := config.NewLogger()
@@ -127,6 +137,7 @@ func main() {
 		MedicalRecordService: medicalRecordSvc,
 		ReviewService:        reviewSvc,
 		AnalyticsService:     analyticsSvc,
+		EnableSwagger:        config.GetENV("SWAGGER_ENABLED", "false") == "true",
 	})
 
 	// 5. Jalankan server + graceful shutdown.

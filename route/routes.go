@@ -1,7 +1,10 @@
 package route
 
 import (
+	"errors"
+
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/swagger"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"medicfo/app/service"
@@ -18,10 +21,15 @@ type Dependencies struct {
 	MedicalRecordService *service.MedicalRecordService
 	ReviewService        *service.ReviewService
 	AnalyticsService     *service.AnalyticsService
+	EnableSwagger        bool
 }
 
 // Register memasang seluruh API di bawah /api/v1.
 func Register(app *fiber.App, deps Dependencies) {
+	if deps.EnableSwagger {
+		app.Get("/swagger/*", swagger.HandlerDefault)
+	}
+
 	api := app.Group("/api/v1")
 	api.Get("/health", healthCheck(deps.Pool))
 	RegisterAuth(api, deps)
@@ -35,6 +43,10 @@ func Register(app *fiber.App, deps Dependencies) {
 
 // ErrorHandler memetakan SEMUA error menjadi envelope di satu tempat.
 func ErrorHandler(c *fiber.Ctx, err error) error {
+	var fe *fiber.Error
+	if errors.As(err, &fe) && fe.Code == fiber.StatusNotFound {
+		err = helper.ErrNotFound
+	}
 	body, status := helper.FromError(err)
 	return c.Status(status).Type("json").SendString(body)
 }
