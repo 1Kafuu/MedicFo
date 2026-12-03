@@ -16,6 +16,7 @@ type Dependencies struct {
 	Permissions          *helper.PermissionSet
 	ScheduleService      *service.ScheduleService
 	MedicalRecordService *service.MedicalRecordService
+	ReviewService        *service.ReviewService
 }
 
 // Register memasang seluruh API di bawah /api/v1.
@@ -26,6 +27,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	RegisterDoctor(api, deps)
 	RegisterSchedule(api, deps)
 	RegisterMedicalRecord(api, deps)
+	RegisterReview(api, deps)
 	// FT-05: RegisterAppointment(api, deps.AppointmentService)
 }
 
