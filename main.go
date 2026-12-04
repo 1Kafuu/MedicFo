@@ -41,6 +41,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer pool.Close()
+
 	permissionRepo := repository.NewPermissionRepository(pool)
 	rawPermissions, err := permissionRepo.ListRolePermissions(context.Background())
 	if err != nil {
@@ -60,6 +61,7 @@ func main() {
 	txManager := repository.NewTxManager(pool)
 
 	userRepo := repository.NewUserRepository(pool)
+	doctorRepo := repository.NewDoctorRepository(pool)
 
 	authSvc := service.NewAuthService(
 		userRepo,
@@ -69,9 +71,18 @@ func main() {
 		refreshTTL,
 	)
 
-	doctorSvc := service.NewDoctorService(repository.NewDoctorRepository(pool), userRepo)
+	doctorSvc := service.NewDoctorService(doctorRepo, userRepo)
 	scheduleRepo := repository.NewScheduleRepository(pool)
-	scheduleSvc := service.NewScheduleService(scheduleRepo, repository.NewDoctorRepository(pool))
+	scheduleSvc := service.NewScheduleService(scheduleRepo, doctorRepo)
+
+	appointmentSvc := service.NewAppointmentService(
+		txManager,
+		repository.NewAppointmentRepository(pool),
+		repository.NewScheduleCounterRepository(pool),
+		repository.NewOutboxRepository(pool),
+		userRepo,
+		doctorRepo,
+	)
 
 	// 4. Fiber + error handler terpusat.
 	app := fiber.New(fiber.Config{ErrorHandler: route.ErrorHandler})
@@ -80,14 +91,17 @@ func main() {
 		logger.Error("ALLOWED_ORIGINS kosong atau wildcard")
 		os.Exit(1)
 	}
+
 	middleware.RegisterHTTP(app, logger, allowedOrigins)
+
 	route.Register(app, route.Dependencies{
-		Pool:            pool,
-		JWT:             jwtManager,
-		AuthService:     authSvc,
-		DoctorService:   doctorSvc,
-		Permissions:     permissionSet,
-		ScheduleService: scheduleSvc,
+		Pool:               pool,
+		JWT:                jwtManager,
+		AuthService:        authSvc,
+		DoctorService:      doctorSvc,
+		Permissions:        permissionSet,
+		ScheduleService:    scheduleSvc,
+		AppointmentService: appointmentSvc,
 	})
 
 	// 5. Jalankan server + graceful shutdown.
@@ -100,9 +114,11 @@ func main() {
 			os.Exit(1)
 		}
 	}()
+
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
 	<-quit
+
 	logger.Info("sinyal berhenti diterima, menutup server...")
 	_ = app.Shutdown()
 }
