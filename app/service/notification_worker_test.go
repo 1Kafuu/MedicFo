@@ -58,7 +58,7 @@ func (f *fakeMailer) Send(context.Context, model.Message) error {
 	return f.err
 }
 
-func newNotificationTask(t *testing.T, outboxID int64, eventType string, event model.AppointmentCreatedEvent) *asynq.Task {
+func newNotificationTask(t *testing.T, outboxID int64, eventType string, event model.AppointmentNotificationEvent) *asynq.Task {
 	t.Helper()
 	rawEvent, err := json.Marshal(event)
 	if err != nil {
@@ -79,7 +79,10 @@ func newTestWorker(users repository.UserRepository, notifications repository.Not
 }
 
 func TestHandleSendSendsOnce(t *testing.T) {
-	event := model.AppointmentCreatedEvent{UserID: 21, AppointmentDate: "2026-11-26"}
+	event := model.AppointmentNotificationEvent{
+		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
+		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
+	}
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: true}
 	mailer := &fakeMailer{}
@@ -94,7 +97,10 @@ func TestHandleSendSendsOnce(t *testing.T) {
 }
 
 func TestHandleSendSkipsAlreadyClaimed(t *testing.T) {
-	event := model.AppointmentCreatedEvent{UserID: 21, AppointmentDate: "2026-11-26"}
+	event := model.AppointmentNotificationEvent{
+		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
+		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
+	}
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: false}
 	mailer := &fakeMailer{}
@@ -109,7 +115,10 @@ func TestHandleSendSkipsAlreadyClaimed(t *testing.T) {
 }
 
 func TestHandleSendPermanentFailureSkipsRetry(t *testing.T) {
-	event := model.AppointmentCreatedEvent{UserID: 21, AppointmentDate: "2026-11-26"}
+	event := model.AppointmentNotificationEvent{
+		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
+		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
+	}
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: true}
 	mailer := &fakeMailer{err: helper.ErrPermanentDelivery}
@@ -121,8 +130,24 @@ func TestHandleSendPermanentFailureSkipsRetry(t *testing.T) {
 	}
 }
 
+func TestHandleSendTransientFailureAllowsRetry(t *testing.T) {
+	event := model.AppointmentNotificationEvent{
+		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
+		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
+	}
+	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
+	notifications := &fakeNotificationRepo{claimed: true}
+	mailer := &fakeMailer{err: errors.New("smtp sedang down")}
+	worker := newTestWorker(users, notifications, mailer)
+
+	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event))
+	if err == nil || errors.Is(err, asynq.SkipRetry) {
+		t.Fatalf("err = %v, ingin error biasa agar task di-retry", err)
+	}
+}
+
 func TestHandleSendUnknownUserSkipsRetry(t *testing.T) {
-	event := model.AppointmentCreatedEvent{UserID: 21, AppointmentDate: "2026-11-26"}
+	event := model.AppointmentNotificationEvent{UserID: 21, AppointmentDate: "2026-11-26"}
 	users := &fakeUserRepo{notFound: true}
 	notifications := &fakeNotificationRepo{}
 	mailer := &fakeMailer{}

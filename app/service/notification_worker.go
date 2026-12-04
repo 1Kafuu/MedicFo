@@ -36,8 +36,7 @@ func NewNotificationWorker(
 	}
 }
 
-// HandleSend idempoten: UNIQUE (outbox_id) pada tabel notifications
-// memastikan task yang dikirim ulang tidak mengirim pesan kedua kalinya.
+// HandleSend idempoten: UNIQUE (outbox_id) pada tabel notifications memastikan task yang dikirim ulang tidak mengirim pesan kedua kalinya.
 func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) error {
 	var job model.NotificationJob
 	if err := json.Unmarshal(task.Payload(), &job); err != nil {
@@ -47,7 +46,7 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) e
 		return fmt.Errorf("%w: outbox_id tidak valid", asynq.SkipRetry)
 	}
 
-	var event model.AppointmentCreatedEvent
+	var event model.AppointmentNotificationEvent
 	if err := json.Unmarshal(job.Payload, &event); err != nil {
 		return fmt.Errorf("%w: payload event %d rusak", asynq.SkipRetry, job.OutboxID)
 	}
@@ -84,8 +83,7 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) e
 			alreadySent = true
 			return nil
 		}
-		// Pengiriman dan claim berada dalam satu transaction: gagal kirim
-		// membatalkan claim, sukses kirim mengunci claim.
+		// Pengiriman dan claim berada dalam satu transaction: gagal kirim membatalkan claim, sukses kirim mengunci claim.
 		return w.mailer.Send(ctx, msg)
 	})
 	if errors.Is(err, helper.ErrPermanentDelivery) {

@@ -1,6 +1,5 @@
 -- Catatan pengiriman notifikasi. InnoDB-like idempotency key: UNIQUE (outbox_id).
--- outbox sengaja tidak diberi foreign key agar riwayat notifikasi tetap ada
--- saat baris outbox lama dibersihkan.
+-- outbox sengaja tidak diberi foreign key agar riwayat notifikasi tetap ada saat baris outbox lama dibersihkan.
 CREATE TABLE IF NOT EXISTS notifications (
     id         BIGSERIAL    PRIMARY KEY,
     outbox_id  BIGINT       NOT NULL,

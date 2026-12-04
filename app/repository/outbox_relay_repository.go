@@ -7,27 +7,28 @@ import (
 	"medicfo/app/model"
 )
 
-type OutboxRepository interface {
-	WithTx(tx DBTX) OutboxRepository
+// OutboxRelayRepository membaca dan menandai event outbox. Penulisan event tetap dimiliki producer domain lewat repository outbox-nya sendiri.
+type OutboxRelayRepository interface {
+	WithTx(tx DBTX) OutboxRelayRepository
 	// FetchUnpublished mengunci baris yang diambil sampai transaction selesai.
 	// Pemanggilnya wajib berada di dalam transaction.
 	FetchUnpublished(ctx context.Context, limit int) ([]model.OutboxEvent, error)
 	MarkPublished(ctx context.Context, ids []int64) error
 }
 
-type outboxPostgresRepository struct{ db DBTX }
+type outboxRelayPostgresRepository struct{ db DBTX }
 
-func NewOutboxRepository(db DBTX) OutboxRepository {
-	return &outboxPostgresRepository{db: db}
+func NewOutboxRelayRepository(db DBTX) OutboxRelayRepository {
+	return &outboxRelayPostgresRepository{db: db}
 }
 
-func (r *outboxPostgresRepository) WithTx(tx DBTX) OutboxRepository {
-	return &outboxPostgresRepository{db: tx}
+func (r *outboxRelayPostgresRepository) WithTx(tx DBTX) OutboxRelayRepository {
+	return &outboxRelayPostgresRepository{db: tx}
 }
 
 // FetchUnpublished memakai FOR UPDATE SKIP LOCKED agar dua relay yang jalan
 // bersamaan membagi baris, bukan saling menunggu atau mengambil baris yang sama.
-func (r *outboxPostgresRepository) FetchUnpublished(ctx context.Context, limit int) ([]model.OutboxEvent, error) {
+func (r *outboxRelayPostgresRepository) FetchUnpublished(ctx context.Context, limit int) ([]model.OutboxEvent, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT id, event_type, payload, created_at
 		FROM outbox
@@ -54,7 +55,7 @@ func (r *outboxPostgresRepository) FetchUnpublished(ctx context.Context, limit i
 	return events, nil
 }
 
-func (r *outboxPostgresRepository) MarkPublished(ctx context.Context, ids []int64) error {
+func (r *outboxRelayPostgresRepository) MarkPublished(ctx context.Context, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}

@@ -17,8 +17,7 @@ func NewNotificationService(notifications repository.NotificationRepository) *No
 	return &NotificationService{notifications: notifications}
 }
 
-// ListForUser mengembalikan notifikasi milik user. Ownership dipaksa dengan
-// memakai userID dari token, bukan dari query string.
+// ListForUser mengembalikan notifikasi milik user. Ownership dipaksa dengan memakai userID dari token, bukan dari query string.
 func (s *NotificationService) ListForUser(ctx context.Context, userID int64) ([]model.Notification, error) {
 	return s.notifications.FindByUser(ctx, userID, notificationListLimit)
 }

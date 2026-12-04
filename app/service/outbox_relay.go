@@ -32,7 +32,7 @@ type TaskEnqueuer interface {
 // berbicara langsung dengan Redis, sehingga event tetap tersimpan bila Redis
 // sedang mati.
 type OutboxRelay struct {
-	outbox   repository.OutboxRepository
+	outbox   repository.OutboxRelayRepository
 	tx       TxOnceRunner
 	queue    TaskEnqueuer
 	logger   *slog.Logger
@@ -41,7 +41,7 @@ type OutboxRelay struct {
 }
 
 func NewOutboxRelay(
-	outbox repository.OutboxRepository,
+	outbox repository.OutboxRelayRepository,
 	tx TxOnceRunner,
 	queue TaskEnqueuer,
 	logger *slog.Logger,
@@ -150,7 +150,7 @@ func reminderDelay(event model.OutboxEvent, now time.Time) (time.Duration, error
 	if event.EventType != model.EventAppointmentCreated {
 		return 0, errors.New("bukan event appointment")
 	}
-	var payload model.AppointmentCreatedEvent
+	var payload model.AppointmentNotificationEvent
 	if err := json.Unmarshal(event.Payload, &payload); err != nil {
 		return 0, err
 	}

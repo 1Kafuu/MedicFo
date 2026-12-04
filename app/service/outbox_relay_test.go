@@ -22,7 +22,7 @@ type fakeOutboxRepo struct {
 	withTxCalled bool
 }
 
-func (f *fakeOutboxRepo) WithTx(repository.DBTX) repository.OutboxRepository {
+func (f *fakeOutboxRepo) WithTx(repository.DBTX) repository.OutboxRelayRepository {
 	f.withTxCalled = true
 	return f
 }
@@ -58,7 +58,7 @@ func (f *fakeEnqueuer) EnqueueContext(_ context.Context, task *asynq.Task, _ ...
 	return &asynq.TaskInfo{}, nil
 }
 
-func newTestRelay(outbox repository.OutboxRepository, tx TxOnceRunner, queue TaskEnqueuer) *OutboxRelay {
+func newTestRelay(outbox repository.OutboxRelayRepository, tx TxOnceRunner, queue TaskEnqueuer) *OutboxRelay {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	return NewOutboxRelay(outbox, tx, queue, logger, time.Second, 10)
 }

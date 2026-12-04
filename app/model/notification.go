@@ -19,12 +19,12 @@ type OutboxEvent struct {
 	CreatedAt time.Time
 }
 
-// AppointmentCreatedEvent adalah kontrak payload event appointment.created.
-// Field ini disalin dari data booking saat event ditulis, bukan diambil lagi
-// dari database agar notifikasi tetap sesuai dengan keadaan saat booking.
-type AppointmentCreatedEvent struct {
-	UserID          int64  `json:"user_id"`
+// AppointmentNotificationEvent adalah payload event appointment.created yang dikonsumsi worker.
+// Tag JSON mengikuti kontrak event yang ditulis producer booking, termasuk schedule_id yang boleh kosong.
+type AppointmentNotificationEvent struct {
 	AppointmentID   int64  `json:"appointment_id"`
+	UserID          int64  `json:"user_id"`
+	ScheduleID      int64  `json:"schedule_id,omitempty"`
 	AppointmentDate string `json:"appointment_date"`
 	QueueNumber     int    `json:"queue_number"`
 	PatientName     string `json:"patient_name"`

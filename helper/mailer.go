@@ -30,8 +30,7 @@ type logMailer struct {
 	mu        sync.Mutex
 }
 
-// NewLogMailer menyiapkan mailer tiruan. failEvery = 0 berarti tidak pernah
-// gagal; N berarti setiap attempt ke-N gagal sementara.
+// NewLogMailer menyiapkan mailer tiruan. failEvery = 0 berarti tidak pernah gagal; N berarti setiap attempt ke-N gagal sementara.
 func NewLogMailer(path string, delay time.Duration, failEvery int) (Mailer, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("menyiapkan folder mailer: %w", err)

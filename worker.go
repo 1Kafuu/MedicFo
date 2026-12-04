@@ -15,8 +15,8 @@ import (
 	"medicfo/helper"
 )
 
-// startWorker menyalakan relay outbox dan queue worker. Mengembalikan fungsi
-// untuk menghentikan keduanya saat context dibatalkan.
+// startWorker menyalakan relay outbox dan queue worker. 
+// Mengembalikan fungsi untuk menghentikan keduanya saat context dibatalkan.
 func startWorker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool) (func(), error) {
 	mailer, err := helper.NewLogMailer(
 		"logs/mail.log",
@@ -39,7 +39,7 @@ func startWorker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool) (
 	txManager := repository.NewTxManager(pool)
 	client := asynq.NewClient(config.RedisOpt())
 	relay := service.NewOutboxRelay(
-		repository.NewOutboxRepository(pool),
+		repository.NewOutboxRelayRepository(pool),
 		txManager,
 		client,
 		logger,

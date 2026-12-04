@@ -27,8 +27,7 @@ func (r *notificationPostgresRepository) WithTx(tx DBTX) NotificationRepository 
 	return &notificationPostgresRepository{db: tx}
 }
 
-// Claim memakai ON CONFLICT DO NOTHING, bukan cek-then-insert: dua salinan
-// task yang datang bersamaan tetap menghasilkan satu baris notifikasi.
+// Claim memakai ON CONFLICT DO NOTHING, bukan cek-then-insert: dua salinan task yang datang bersamaan tetap menghasilkan satu baris notifikasi.
 func (r *notificationPostgresRepository) Claim(ctx context.Context, n model.Notification) (bool, error) {
 	var id int64
 	err := r.db.QueryRow(ctx, `
@@ -47,8 +46,7 @@ func (r *notificationPostgresRepository) Claim(ctx context.Context, n model.Noti
 	return true, nil
 }
 
-// FindByUser mengurutkan berdasarkan outbox_id, bukan id notifikasi, agar
-// urutan yang dilihat user mengikuti urutan event.
+// FindByUser mengurutkan berdasarkan outbox_id, bukan id notifikasi, agar urutan yang dilihat user mengikuti urutan event.
 func (r *notificationPostgresRepository) FindByUser(ctx context.Context, userID int64, limit int) ([]model.Notification, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT id, outbox_id, user_id, channel, subject, body, sent_at
