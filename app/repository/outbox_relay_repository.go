@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"medicfo/app/model"
 )
@@ -14,6 +15,8 @@ type OutboxRelayRepository interface {
 	// Pemanggilnya wajib berada di dalam transaction.
 	FetchUnpublished(ctx context.Context, limit int) ([]model.OutboxEvent, error)
 	MarkPublished(ctx context.Context, ids []int64) error
+	// Stats mengembalikan jumlah outbox pending/published dan umur event pending tertua.
+	Stats(ctx context.Context) (pending int, published int, oldestPending time.Duration, err error)
 }
 
 type outboxRelayPostgresRepository struct{ db DBTX }
@@ -65,4 +68,24 @@ func (r *outboxRelayPostgresRepository) MarkPublished(ctx context.Context, ids [
 		return fmt.Errorf("menandai outbox: %w", err)
 	}
 	return nil
+}
+
+// Stats membaca agregat outbox untuk monitoring. Umur pending dihitung di SQL
+// agar tidak bergantung pada jam aplikasi.
+func (r *outboxRelayPostgresRepository) Stats(ctx context.Context) (int, int, time.Duration, error) {
+	var pending, published int
+	var oldestSeconds *float64
+	err := r.db.QueryRow(ctx, `
+		SELECT
+			COUNT(*) FILTER (WHERE published_at IS NULL),
+			COUNT(*) FILTER (WHERE published_at IS NOT NULL),
+			EXTRACT(EPOCH FROM (NOW() - MIN(created_at) FILTER (WHERE published_at IS NULL)))
+		FROM outbox`).Scan(&pending, &published, &oldestSeconds)
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("membaca statistik outbox: %w", err)
+	}
+	if oldestSeconds == nil {
+		return pending, published, 0, nil
+	}
+	return pending, published, time.Duration(*oldestSeconds * float64(time.Second)), nil
 }
