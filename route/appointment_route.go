@@ -13,8 +13,9 @@ import (
 
 // RegisterAppointment memasang semua endpoint /appointments.
 func RegisterAppointment(api fiber.Router, deps Dependencies) {
-	appointments := api.Group("/appointments", middleware.RequireAuth(deps.JWT), middleware.RequireJSON)
-	appointments.Post("/", middleware.RequirePermission(deps.Permissions, "appointment:create"),
+	appointments := api.Group("/appointments", middleware.RequireAuth(deps.JWT))
+	appointments.Post("/", middleware.RequireJSON,
+		middleware.RequirePermission(deps.Permissions, "appointment:create"),
 		createAppointment(deps.AppointmentService))
 	// /me harus didaftarkan sebelum rute berparameter.
 	appointments.Get("/me", middleware.RequirePermission(deps.Permissions, "appointment:read"),
@@ -23,7 +24,8 @@ func RegisterAppointment(api fiber.Router, deps Dependencies) {
 		listAppointments(deps.AppointmentService))
 	appointments.Delete("/:id", middleware.RequirePermission(deps.Permissions, "appointment:cancel"),
 		cancelAppointment(deps.AppointmentService))
-	appointments.Patch("/:id/status", middleware.RequirePermission(deps.Permissions, "appointment:status"),
+	appointments.Patch("/:id/status", middleware.RequireJSON,
+		middleware.RequirePermission(deps.Permissions, "appointment:status"),
 		updateAppointmentStatus(deps.AppointmentService))
 }
 
@@ -106,6 +108,10 @@ func listAppointments(svc *service.AppointmentService) fiber.Handler {
 // updateAppointmentStatus: PATCH /api/v1/appointments/:id/status (200)
 func updateAppointmentStatus(svc *service.AppointmentService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		user, ok := helper.CurrentUser(c)
+		if !ok {
+			return helper.ErrUnauthorized
+		}
 		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
 		if err != nil || id <= 0 {
 			return helper.ErrBadRequest
@@ -114,7 +120,7 @@ func updateAppointmentStatus(svc *service.AppointmentService) fiber.Handler {
 		if err := c.BodyParser(&req); err != nil {
 			return helper.ErrBadRequest
 		}
-		updated, err := svc.UpdateStatus(c.Context(), id, req)
+		updated, err := svc.UpdateStatus(c.Context(), user, id, req)
 		if err != nil {
 			return err
 		}

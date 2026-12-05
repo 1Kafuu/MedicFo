@@ -17,8 +17,6 @@ type AppointmentService struct {
 	appointments repository.AppointmentRepository
 	counters     repository.ScheduleCounterRepository
 	outbox       repository.OutboxRepository
-	users        repository.UserRepository
-	doctors      repository.DoctorRepository
 	now          func() time.Time
 }
 
@@ -27,16 +25,12 @@ func NewAppointmentService(
 	appointments repository.AppointmentRepository,
 	counters repository.ScheduleCounterRepository,
 	outbox repository.OutboxRepository,
-	users repository.UserRepository,
-	doctors repository.DoctorRepository,
 ) *AppointmentService {
 	return &AppointmentService{
 		tx:           tx,
 		appointments: appointments,
 		counters:     counters,
 		outbox:       outbox,
-		users:        users,
-		doctors:      doctors,
 		now:          time.Now,
 	}
 }
@@ -44,6 +38,10 @@ func NewAppointmentService(
 // Create mendaftarkan pasien ke jadwal pada tanggal tertentu.
 // Kuota, nomor antrean, antrean, dan event outbox ditulis dalam SATU transaksi.
 func (s *AppointmentService) Create(ctx context.Context, patient model.AuthUser, req model.CreateAppointmentRequest) (model.Appointment, error) {
+	if !IsPatientRole(patient.Role) {
+		return model.Appointment{}, helper.ErrForbidden
+	}
+
 	req.AppointmentDate = strings.TrimSpace(req.AppointmentDate)
 	if errs := ValidateCreateAppointment(req); len(errs) > 0 {
 		return model.Appointment{}, validationError(errs)
@@ -62,8 +60,6 @@ func (s *AppointmentService) Create(ctx context.Context, patient model.AuthUser,
 		counters := s.counters.WithTx(tx)
 		appointments := s.appointments.WithTx(tx)
 		outbox := s.outbox.WithTx(tx)
-		users := s.users.WithTx(tx)
-		doctors := s.doctors.WithTx(tx)
 
 		schedule, err := counters.LockSchedule(ctx, req.ScheduleID)
 		if err != nil {
@@ -90,24 +86,13 @@ func (s *AppointmentService) Create(ctx context.Context, patient model.AuthUser,
 			return err
 		}
 
-		patientUser, err := users.FindByID(ctx, patient.UserID)
-		if err != nil {
-			return err
-		}
-
-		doctor, err := doctors.FindByID(ctx, schedule.DoctorID)
-		if err != nil {
-			return err
-		}
-
 		payload, err := json.Marshal(model.AppointmentCreatedEvent{
 			AppointmentID:   created.ID,
-			UserID:          patientUser.ID,
+			PatientID:       patient.UserID,
 			ScheduleID:      created.ScheduleID,
 			AppointmentDate: created.AppointmentDate,
 			QueueNumber:     created.QueueNumber,
-			PatientName:     patientUser.Username,
-			DoctorName:      doctor.Name,
+			Status:          model.AppointmentBooked,
 		})
 		if err != nil {
 			return err
@@ -126,6 +111,10 @@ func (s *AppointmentService) Create(ctx context.Context, patient model.AuthUser,
 
 // Cancel membatalkan antrean milik pasien dan mengembalikan kuotanya.
 func (s *AppointmentService) Cancel(ctx context.Context, patient model.AuthUser, id int64) (model.Appointment, error) {
+	if !IsPatientRole(patient.Role) {
+		return model.Appointment{}, helper.ErrForbidden
+	}
+
 	if id <= 0 {
 		return model.Appointment{}, validationError(map[string]string{"id": "id tidak valid"})
 	}
@@ -164,6 +153,7 @@ func (s *AppointmentService) Cancel(ctx context.Context, patient model.AuthUser,
 			id,
 			model.AppointmentBooked,
 			model.AppointmentCancelled,
+			nil,
 		)
 		if err != nil {
 			if errors.Is(err, repository.ErrNotFound) {
@@ -185,6 +175,10 @@ func (s *AppointmentService) Cancel(ctx context.Context, patient model.AuthUser,
 
 // ListMine mengembalikan antrean milik pasien yang sedang login.
 func (s *AppointmentService) ListMine(ctx context.Context, patient model.AuthUser) ([]model.Appointment, error) {
+	if !IsPatientRole(patient.Role) {
+		return nil, helper.ErrForbidden
+	}
+
 	items, err := s.appointments.ListByPatient(ctx, patient.UserID)
 	if err != nil {
 		return nil, helper.ErrInternal
@@ -226,7 +220,11 @@ func (s *AppointmentService) ListBySchedule(ctx context.Context, actor model.Aut
 		return nil, validationError(errs)
 	}
 
-	items, err := s.appointments.ListBySchedule(ctx, scheduleID, dateFilter)
+	var doctorUserID *int64
+	if actor.Role == "doctor" {
+		doctorUserID = &actor.UserID
+	}
+	items, err := s.appointments.ListBySchedule(ctx, scheduleID, dateFilter, doctorUserID)
 	if err != nil {
 		return nil, helper.ErrInternal
 	}
@@ -235,7 +233,10 @@ func (s *AppointmentService) ListBySchedule(ctx context.Context, actor model.Aut
 }
 
 // UpdateStatus memajukan status antrean: booked -> checked_in -> completed.
-func (s *AppointmentService) UpdateStatus(ctx context.Context, id int64, req model.UpdateAppointmentStatusRequest) (model.Appointment, error) {
+func (s *AppointmentService) UpdateStatus(ctx context.Context, actor model.AuthUser, id int64, req model.UpdateAppointmentStatusRequest) (model.Appointment, error) {
+	if !IsStaffRole(actor.Role) {
+		return model.Appointment{}, helper.ErrForbidden
+	}
 	if id <= 0 {
 		return model.Appointment{}, validationError(map[string]string{"id": "id tidak valid"})
 	}
@@ -245,7 +246,13 @@ func (s *AppointmentService) UpdateStatus(ctx context.Context, id int64, req mod
 		return model.Appointment{}, validationError(errs)
 	}
 
-	current, err := s.appointments.FindByID(ctx, id)
+	var current model.Appointment
+	var err error
+	if actor.Role == "doctor" {
+		current, err = s.appointments.FindByDoctor(ctx, id, actor.UserID)
+	} else {
+		current, err = s.appointments.FindByID(ctx, id)
+	}
 	if err != nil {
 		return model.Appointment{}, translateAppointmentError(err)
 	}
@@ -254,7 +261,11 @@ func (s *AppointmentService) UpdateStatus(ctx context.Context, id int64, req mod
 		return model.Appointment{}, helper.ErrInvalidTransition
 	}
 
-	updated, err := s.appointments.TransitionStatus(ctx, id, current.Status, req.Status)
+	var doctorUserID *int64
+	if actor.Role == "doctor" {
+		doctorUserID = &actor.UserID
+	}
+	updated, err := s.appointments.TransitionStatus(ctx, id, current.Status, req.Status, doctorUserID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return model.Appointment{}, helper.ErrInvalidTransition
@@ -271,6 +282,8 @@ func translateAppointmentError(err error) error {
 	switch {
 	case errors.As(err, &appErr):
 		return appErr
+	case errors.Is(err, repository.ErrForbidden):
+		return helper.ErrForbidden
 	case errors.Is(err, repository.ErrNotFound):
 		return helper.ErrNotFound
 	case errors.Is(err, repository.ErrQuotaExceeded):

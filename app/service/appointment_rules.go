@@ -45,6 +45,11 @@ func CanTransitionAppointment(from, to string) bool {
 	return false
 }
 
+// IsPatientRole adalah satu-satunya role yang boleh membuat dan membatalkan appointment.
+func IsPatientRole(role string) bool {
+	return role == "patient"
+}
+
 // IsStaffRole: peran yang boleh melihat antrean semua pasien.
 func IsStaffRole(role string) bool {
 	return role == "doctor" || role == "receptionist"

@@ -36,11 +36,10 @@ type UpdateAppointmentStatusRequest struct {
 
 // AppointmentCreatedEvent adalah payload event appointment.created pada outbox.
 type AppointmentCreatedEvent struct {
-	AppointmentID   int64  `json:"appointment_id"`
-	UserID          int64  `json:"user_id"`
-	ScheduleID      int64  `json:"schedule_id,omitempty"`
-	AppointmentDate string `json:"appointment_date"`
-	QueueNumber     int    `json:"queue_number"`
-	PatientName     string `json:"patient_name"`
-	DoctorName      string `json:"doctor_name"`
+	AppointmentID   int64  `json:"appointmentId"`
+	PatientID       int64  `json:"patientId"`
+	ScheduleID      int64  `json:"scheduleId"`
+	AppointmentDate string `json:"appointmentDate"`
+	QueueNumber     int    `json:"queueNumber"`
+	Status          string `json:"status"`
 }

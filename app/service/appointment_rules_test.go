@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -114,15 +115,46 @@ func TestValidateUpdateAppointmentStatus(t *testing.T) {
 	}
 }
 
+func TestIsPatientRole(t *testing.T) {
+	if !IsPatientRole("patient") {
+		t.Error("patient harus boleh booking")
+	}
+	for _, role := range []string{"doctor", "receptionist", "admin", "", "unknown"} {
+		if IsPatientRole(role) {
+			t.Errorf("%q bukan patient", role)
+		}
+	}
+}
+
 func TestIsStaffRole(t *testing.T) {
 	for _, role := range []string{"doctor", "receptionist"} {
 		if !IsStaffRole(role) {
-			t.Errorf("%s adalah petugas", role)
+			t.Errorf("%s harus boleh mengakses antrean staff", role)
 		}
 	}
-	for _, role := range []string{"patient", "admin", ""} {
+	for _, role := range []string{"patient", "admin", "", "unknown"} {
 		if IsStaffRole(role) {
-			t.Errorf("%q bukan petugas antrean", role)
+			t.Errorf("%q bukan staff", role)
 		}
+	}
+}
+
+func TestAppointmentCreatedEventJSONContract(t *testing.T) {
+	raw, err := json.Marshal(model.AppointmentCreatedEvent{
+		AppointmentID:   98,
+		PatientID:       21,
+		ScheduleID:      12,
+		AppointmentDate: "2025-01-20",
+		QueueNumber:     7,
+		Status:          model.AppointmentBooked,
+	})
+	if err != nil {
+		t.Fatalf("marshal event: %v", err)
+	}
+
+	got := string(raw)
+	want := `{"appointmentId":98,"patientId":21,"scheduleId":12,"appointmentDate":"2025-01-20","queueNumber":7,"status":"booked"}`
+	if got != want {
+		t.Fatalf("payload = %s, want %s", got, want)
 	}
 }

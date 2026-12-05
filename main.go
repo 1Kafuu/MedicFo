@@ -80,8 +80,6 @@ func main() {
 		repository.NewAppointmentRepository(pool),
 		repository.NewScheduleCounterRepository(pool),
 		repository.NewOutboxRepository(pool),
-		userRepo,
-		doctorRepo,
 	)
 
 	// 4. Fiber + error handler terpusat.
