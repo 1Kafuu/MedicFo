@@ -1,0 +1,1764 @@
+basePath: /api/v1
+definitions:
+  helper.ErrorDetail:
+    properties:
+      code:
+        type: string
+      detail:
+        type: string
+    type: object
+  helper.ErrorResponse:
+    properties:
+      errors:
+        $ref: '#/definitions/helper.ErrorDetail'
+      message:
+        example: ""
+        type: string
+      success:
+        example: false
+        type: boolean
+    type: object
+  helper.Meta:
+    properties:
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_pages:
+        type: integer
+    type: object
+  helper.WebResponse:
+    properties:
+      data: {}
+      errors: {}
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/helper.Meta'
+      success:
+        type: boolean
+    type: object
+  model.CreateDoctorRequest:
+    properties:
+      name:
+        type: string
+      phone:
+        type: string
+      specialization:
+        type: string
+      userId:
+        type: integer
+    type: object
+  model.CreateMedicalRecordRequest:
+    properties:
+      appointmentId:
+        type: integer
+      diagnosis:
+        type: string
+      labResults:
+        items:
+          $ref: '#/definitions/model.LabResult'
+        type: array
+      patientId:
+        type: integer
+      prescriptions:
+        items:
+          $ref: '#/definitions/model.Prescription'
+        type: array
+      symptoms:
+        items:
+          type: string
+        type: array
+      vitalSigns:
+        $ref: '#/definitions/model.VitalSigns'
+    type: object
+  model.CreateReviewRequest:
+    properties:
+      comment:
+        type: string
+      rating:
+        type: integer
+      tags:
+        items:
+          type: string
+        type: array
+    type: object
+  model.CreateScheduleRequest:
+    properties:
+      dayOfWeek:
+        type: integer
+      doctorId:
+        type: integer
+      endTime:
+        type: string
+      quota:
+        type: integer
+      startTime:
+        type: string
+    type: object
+  model.DiagnosisReport:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/model.DiagnosisStat'
+        type: array
+      periodRecap:
+        items:
+          $ref: '#/definitions/model.PeriodDiagnosisStat'
+        type: array
+      periodUnit:
+        type: string
+      totalRecords:
+        type: integer
+      uniqueDiagnoses:
+        type: integer
+    type: object
+  model.DiagnosisStat:
+    properties:
+      count:
+        type: integer
+      diagnosis:
+        type: string
+    type: object
+  model.Doctor:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      phone:
+        type: string
+      specialization:
+        type: string
+    type: object
+  model.DoctorPage:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/model.Doctor'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  model.DoctorRatingItem:
+    properties:
+      averageRating:
+        type: number
+      distribution:
+        additionalProperties:
+          type: integer
+        type: object
+      doctorId:
+        type: integer
+      helpfulTotal:
+        type: integer
+      reviewCount:
+        type: integer
+    type: object
+  model.DoctorRatingsReport:
+    properties:
+      averageRating:
+        type: number
+      distribution:
+        additionalProperties:
+          type: integer
+        type: object
+      doctors:
+        items:
+          $ref: '#/definitions/model.DoctorRatingItem'
+        type: array
+      topTags:
+        items:
+          $ref: '#/definitions/model.TagCount'
+        type: array
+      totalHelpful:
+        type: integer
+      totalReviews:
+        type: integer
+    type: object
+  model.DoctorReview:
+    properties:
+      comment:
+        type: string
+      createdAt:
+        type: string
+      doctorId:
+        type: integer
+      helpfulCount:
+        type: integer
+      id:
+        type: string
+      patientId:
+        type: integer
+      patientUsername:
+        type: string
+      rating:
+        type: integer
+      replies:
+        items:
+          $ref: '#/definitions/model.ReviewReply'
+        type: array
+      tags:
+        items:
+          type: string
+        type: array
+    type: object
+  model.LabResult:
+    properties:
+      fileUrl:
+        type: string
+      result:
+        type: string
+      testName:
+        type: string
+    type: object
+  model.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  model.MedicalRecord:
+    properties:
+      appointmentId:
+        type: integer
+      createdAt:
+        type: string
+      diagnosis:
+        type: string
+      doctorId:
+        type: integer
+      doctorName:
+        type: string
+      id:
+        type: string
+      labResults:
+        items:
+          $ref: '#/definitions/model.LabResult'
+        type: array
+      patientId:
+        type: integer
+      prescriptions:
+        items:
+          $ref: '#/definitions/model.Prescription'
+        type: array
+      symptoms:
+        items:
+          type: string
+        type: array
+      vitalSigns:
+        $ref: '#/definitions/model.VitalSigns'
+    type: object
+  model.MedicalRecordPage:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/model.MedicalRecord'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  model.PeriodDiagnosisStat:
+    properties:
+      count:
+        type: integer
+      diagnosis:
+        type: string
+      period:
+        type: string
+    type: object
+  model.Prescription:
+    properties:
+      dosage:
+        type: string
+      medicineName:
+        type: string
+      notes:
+        type: string
+    type: object
+  model.RefreshRequest:
+    properties:
+      refreshToken:
+        type: string
+    type: object
+  model.RegisterRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  model.ReplyReviewRequest:
+    properties:
+      body:
+        type: string
+    type: object
+  model.ReviewPage:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/model.DoctorReview'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  model.ReviewReply:
+    properties:
+      body:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: string
+      userId:
+        type: integer
+    type: object
+  model.Schedule:
+    properties:
+      dayOfWeek:
+        type: integer
+      doctorId:
+        type: integer
+      endTime:
+        type: string
+      id:
+        type: integer
+      quota:
+        type: integer
+      startTime:
+        type: string
+      version:
+        type: integer
+    type: object
+  model.TagCount:
+    properties:
+      tag:
+        type: string
+      total:
+        type: integer
+    type: object
+  model.TokenPair:
+    properties:
+      accessToken:
+        type: string
+      expiresIn:
+        description: detik
+        type: integer
+      refreshToken:
+        type: string
+    type: object
+  model.UpdateDoctorRequest:
+    properties:
+      name:
+        type: string
+      phone:
+        type: string
+      specialization:
+        type: string
+    type: object
+  model.UpdateMedicalRecordRequest:
+    properties:
+      diagnosis:
+        type: string
+      labResults:
+        items:
+          $ref: '#/definitions/model.LabResult'
+        type: array
+      prescriptions:
+        items:
+          $ref: '#/definitions/model.Prescription'
+        type: array
+      symptoms:
+        items:
+          type: string
+        type: array
+      vitalSigns:
+        $ref: '#/definitions/model.VitalSigns'
+    type: object
+  model.UpdateScheduleRequest:
+    properties:
+      dayOfWeek:
+        type: integer
+      endTime:
+        type: string
+      quota:
+        type: integer
+      startTime:
+        type: string
+      version:
+        type: integer
+    type: object
+  model.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      role:
+        type: string
+      username:
+        type: string
+    type: object
+  model.VitalSigns:
+    properties:
+      bloodPressure:
+        type: string
+      heartRate:
+        type: integer
+      temp:
+        type: number
+    type: object
+info:
+  contact: {}
+  description: |-
+    Sistem Manajemen dan Rekam Medis Rumah Sakit (E-Healthcare Backend) menggunakan Go, Fiber, PostgreSQL, dan MongoDB.
+    Endpoint terproteksi menggunakan Bearer JWT pada header Authorization.
+  title: MedicFo Backend API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: publik. Dibatasi maksimal 5 percobaan per menit per IP.
+        Mengembalikan pasangan access token dan refresh token.'
+      parameters:
+      - description: Kredensial login
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TokenPair'
+              type: object
+        "400":
+          description: Input tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Email atau password salah
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Akun tidak aktif
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "429":
+          description: Terlalu banyak percobaan login
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Login pengguna
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: publik/semua role. Mencabut refresh token secara idempoten.'
+      parameters:
+      - description: Refresh token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.WebResponse'
+        "400":
+          description: Request tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Logout dan mencabut refresh token
+      tags:
+      - auth
+  /auth/me:
+    get:
+      description: 'Akses: semua role terautentikasi. Mengembalikan profil user berdasarkan
+        access token.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.User'
+              type: object
+        "401":
+          description: Token tidak valid atau kedaluwarsa
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Profil pengguna yang sedang login
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: publik (menggunakan refresh token valid). Token lama dicabut
+        dan pasangan token baru diterbitkan secara atomik.'
+      parameters:
+      - description: Refresh token
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.TokenPair'
+              type: object
+        "400":
+          description: Request tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Refresh token tidak valid atau kedaluwarsa
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Rotasi refresh token
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: publik. Role akun otomatis ditetapkan sebagai patient.'
+      parameters:
+      - description: Data registrasi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.User'
+              type: object
+        "400":
+          description: Input tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Username atau email sudah terdaftar
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "415":
+          description: Content-Type harus application/json
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Registrasi akun pasien baru
+      tags:
+      - auth
+  /doctors:
+    get:
+      description: 'Akses: semua role terautentikasi (permission doctor:list).'
+      parameters:
+      - default: 10
+        description: Batas jumlah per halaman (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor halaman berikutnya
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorPage'
+              type: object
+        "400":
+          description: Cursor tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar dokter dengan cursor pagination
+      tags:
+      - doctors
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: admin (permission doctor:create). Menghubungkan user ber-role
+        doctor dengan profil dokter.'
+      parameters:
+      - description: Data profil dokter
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateDoctorRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Doctor'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: User sudah memiliki profil dokter
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Membuat profil dokter
+      tags:
+      - doctors
+  /doctors/{id}:
+    get:
+      description: 'Akses: semua role terautentikasi (permission doctor:list).'
+      parameters:
+      - description: ID dokter
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Doctor'
+              type: object
+        "400":
+          description: ID dokter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Dokter tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail dokter berdasarkan ID
+      tags:
+      - doctors
+    patch:
+      consumes:
+      - application/json
+      description: 'Akses: admin (permission doctor:update).'
+      parameters:
+      - description: ID dokter
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data perubahan dokter
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateDoctorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Doctor'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Dokter tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Memperbarui profil dokter
+      tags:
+      - doctors
+  /doctors/{id}/reviews:
+    get:
+      description: 'Akses: publik. Mendukung filter tag dan cursor pagination.'
+      parameters:
+      - description: ID dokter
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Filter berdasarkan tag
+        in: query
+        name: tag
+        type: string
+      - description: Cursor ObjectId halaman berikutnya
+        in: query
+        name: before
+        type: string
+      - default: 10
+        description: Batas jumlah per halaman (1-50)
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.ReviewPage'
+              type: object
+        "400":
+          description: Parameter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Dokter tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Daftar ulasan dokter
+      tags:
+      - reviews
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: patient (permission review:create). Rating 1-5, maksimal
+        1 ulasan per pasien per dokter.'
+      parameters:
+      - description: ID dokter
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data ulasan dan rating
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorReview'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Dokter tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Pasien sudah pernah mengulas dokter ini
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Memberikan ulasan dan rating dokter
+      tags:
+      - reviews
+  /doctors/{id}/reviews/summary:
+    get:
+      description: 'Akses: publik. Mengembalikan rata-rata rating, jumlah ulasan,
+        distribusi bintang 1-5, dan tag terpopuler dokter.'
+      parameters:
+      - description: ID dokter
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorRatingsReport'
+              type: object
+        "400":
+          description: ID dokter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Dokter tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Ringkasan rating dan tag terpopuler satu dokter
+      tags:
+      - reviews
+  /health:
+    get:
+      description: 'Akses: publik. Memeriksa kesiapan HTTP server dan koneksi PostgreSQL
+        dengan timeout 2 detik.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/helper.WebResponse'
+        "503":
+          description: PostgreSQL tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Health check server dan PostgreSQL
+      tags:
+      - health
+  /medical-records:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: doctor (permission medical_record:write). Dokter hanya
+        dapat membuat RME untuk appointment miliknya yang berstatus checked_in atau
+        completed.'
+      parameters:
+      - description: Data rekam medis
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateMedicalRecordRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecord'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin atau bukan dokter pemilik appointment
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Appointment tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Rekam medis untuk appointment ini sudah ada
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB atau dependency tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Membuat rekam medis elektronik (RME)
+      tags:
+      - medical-records
+  /medical-records/{id}:
+    get:
+      description: 'Akses: doctor/admin (semua RME) atau patient (hanya RME miliknya
+        sendiri).'
+      parameters:
+      - description: ObjectId rekam medis (24 hex)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecord'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak diizinkan membaca rekam medis pasien lain
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Rekam medis tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail rekam medis berdasarkan ID
+      tags:
+      - medical-records
+    patch:
+      consumes:
+      - application/json
+      description: 'Akses: doctor (permission medical_record:write). Hanya dokter
+        pemilik rekam medis yang dapat mengubahnya.'
+      parameters:
+      - description: ObjectId rekam medis (24 hex)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Data perubahan rekam medis
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateMedicalRecordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecord'
+              type: object
+        "400":
+          description: ID atau body tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Bukan dokter pemilik rekam medis
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Rekam medis tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Memperbarui rekam medis elektronik (RME)
+      tags:
+      - medical-records
+  /medical-records/appointment/{id}:
+    get:
+      description: 'Akses: doctor/admin (semua RME) atau patient (hanya RME miliknya
+        sendiri).'
+      parameters:
+      - description: ID appointment
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecord'
+              type: object
+        "400":
+          description: ID appointment tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak diizinkan membaca rekam medis pasien lain
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Rekam medis tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail rekam medis berdasarkan appointment ID
+      tags:
+      - medical-records
+  /medical-records/mine:
+    get:
+      description: 'Akses: patient. Mengembalikan daftar RME milik pengguna saat ini.'
+      parameters:
+      - default: 10
+        description: Batas jumlah per halaman (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor ObjectId halaman berikutnya
+        in: query
+        name: before
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecordPage'
+              type: object
+        "400":
+          description: Parameter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat rekam medis milik pasien yang sedang login
+      tags:
+      - medical-records
+  /medical-records/patient/{id}:
+    get:
+      description: 'Akses: doctor/admin (semua pasien) atau patient (hanya miliknya
+        sendiri dengan ownership check).'
+      parameters:
+      - description: ID pasien
+        in: path
+        name: id
+        required: true
+        type: integer
+      - default: 10
+        description: Batas jumlah per halaman (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor ObjectId halaman berikutnya
+        in: query
+        name: before
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.MedicalRecordPage'
+              type: object
+        "400":
+          description: Parameter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak diizinkan membaca rekam medis pasien lain
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Riwayat rekam medis pasien berdasarkan patient ID
+      tags:
+      - medical-records
+  /reports/doctor-ratings:
+    get:
+      description: 'Akses: doctor dan admin (permission report:read). Menggunakan
+        MongoDB Aggregation Pipeline ($facet).'
+      parameters:
+      - description: Filter berdasarkan ID dokter
+        in: query
+        name: doctor_id
+        type: integer
+      - description: Tanggal awal (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Tanggal akhir (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorRatingsReport'
+              type: object
+        "400":
+          description: Parameter tanggal atau doctor_id tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Hanya doctor dan admin yang dapat mengakses
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ringkasan rating dan jumlah ulasan per dokter
+      tags:
+      - analytics
+  /reports/medical-records/summary:
+    get:
+      description: 'Akses: doctor dan admin (permission report:read). Menggunakan
+        MongoDB Aggregation Pipeline.'
+      parameters:
+      - default: 10
+        description: Batas jumlah diagnosis (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Tanggal awal (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Tanggal akhir (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - default: day
+        description: 'Unit periode rekap: day atau month'
+        in: query
+        name: period
+        type: string
+      - description: Filter berdasarkan ID dokter
+        in: query
+        name: doctor_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DiagnosisReport'
+              type: object
+        "400":
+          description: Parameter tanggal atau periode tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Hanya doctor dan admin yang dapat mengakses
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ringkasan rekam medis dan rekap diagnosis per periode
+      tags:
+      - analytics
+  /reports/top-diagnoses:
+    get:
+      description: 'Akses: doctor dan admin (permission report:read). Menggunakan
+        MongoDB Aggregation Pipeline ($match + $facet).'
+      parameters:
+      - default: 10
+        description: Batas jumlah top diagnosis (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Tanggal awal (YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Tanggal akhir (YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - default: day
+        description: 'Unit periode rekap: day atau month'
+        in: query
+        name: period
+        type: string
+      - description: Filter berdasarkan ID dokter
+        in: query
+        name: doctor_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DiagnosisReport'
+              type: object
+        "400":
+          description: Parameter tanggal atau periode tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Hanya doctor dan admin yang dapat mengakses
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Statistik diagnosis penyakit dan rekap periode
+      tags:
+      - analytics
+  /reviews/{id}:
+    get:
+      description: 'Akses: publik. Mengambil detail satu ulasan beserta balasannya.'
+      parameters:
+      - description: ObjectId ulasan (24 hex)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorReview'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      summary: Detail ulasan berdasarkan ID
+      tags:
+      - reviews
+  /reviews/{id}/helpful:
+    post:
+      description: 'Akses: pengguna terautentikasi. Mencegah penilaian ulang oleh
+        pengguna yang sama maupun pada ulasan sendiri.'
+      parameters:
+      - description: ObjectId ulasan (24 hex)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorReview'
+              type: object
+        "400":
+          description: ID tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Sudah menilai helpful atau ulasan milik sendiri
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Menandai ulasan sebagai helpful
+      tags:
+      - reviews
+  /reviews/{id}/replies:
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: doctor (permission review:reply). Dokter hanya dapat membalas
+        ulasan untuk profilnya sendiri.'
+      parameters:
+      - description: ObjectId ulasan (24 hex)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Isi balasan
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.ReplyReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.DoctorReview'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin atau bukan dokter terkait
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Ulasan tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Batas maksimal balasan tercapai
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Membalas ulasan pasien
+      tags:
+      - reviews
+  /reviews/mine:
+    get:
+      description: 'Akses: patient/doctor/admin (permission review:read).'
+      parameters:
+      - default: 10
+        description: Batas jumlah per halaman (1-50)
+        in: query
+        name: limit
+        type: integer
+      - description: Cursor ObjectId halaman berikutnya
+        in: query
+        name: before
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.ReviewPage'
+              type: object
+        "400":
+          description: Parameter tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "503":
+          description: Koneksi MongoDB tidak tersedia
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar ulasan milik pasien yang sedang login
+      tags:
+      - reviews
+  /schedules:
+    get:
+      description: 'Akses: semua role terautentikasi (permission schedule:list).'
+      parameters:
+      - description: Filter berdasarkan ID dokter
+        in: query
+        name: doctor_id
+        type: integer
+      - description: Filter berdasarkan tanggal (YYYY-MM-DD)
+        in: query
+        name: date
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Schedule'
+                  type: array
+              type: object
+        "400":
+          description: Parameter query tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Daftar jadwal praktik dokter
+      tags:
+      - schedules
+    post:
+      consumes:
+      - application/json
+      description: 'Akses: admin (permission schedule:create).'
+      parameters:
+      - description: Data jadwal praktik
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.CreateScheduleRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Schedule'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Membuat jadwal praktik dokter
+      tags:
+      - schedules
+  /schedules/{id}:
+    get:
+      description: 'Akses: semua role terautentikasi (permission schedule:list).'
+      parameters:
+      - description: ID jadwal
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Schedule'
+              type: object
+        "400":
+          description: ID jadwal tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Jadwal tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Detail jadwal praktik berdasarkan ID
+      tags:
+      - schedules
+    patch:
+      consumes:
+      - application/json
+      description: 'Akses: admin (permission schedule:update). Menggunakan optimistic
+        locking berbasis field version.'
+      parameters:
+      - description: ID jadwal
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Data jadwal dan version terbaru
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/model.UpdateScheduleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Schedule'
+              type: object
+        "400":
+          description: Validasi gagal
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "404":
+          description: Jadwal tidak ditemukan
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "409":
+          description: Konflik versi atau kuota di bawah jumlah booking
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Memperbarui jadwal dan kuota praktik dokter
+      tags:
+      - schedules
+securityDefinitions:
+  BearerAuth:
+    description: 'Isi dengan format: Bearer <access_token>'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

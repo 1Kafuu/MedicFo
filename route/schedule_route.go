@@ -25,6 +25,20 @@ func RegisterSchedule(api fiber.Router, deps Dependencies) {
 		getSchedule(deps.ScheduleService))
 }
 
+// createSchedule godoc
+//
+// @Summary      Membuat jadwal praktik dokter
+// @Description  Akses: admin (permission schedule:create).
+// @Tags         schedules
+// @Accept       json
+// @Produce      json
+// @Param        body  body      model.CreateScheduleRequest  true  "Data jadwal praktik"
+// @Success      201   {object}  helper.WebResponse{data=model.Schedule}
+// @Failure      400   {object}  helper.ErrorResponse  "Validasi gagal"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Tidak memiliki izin"
+// @Security     BearerAuth
+// @Router       /schedules [post]
 func createSchedule(svc *service.ScheduleService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var req model.CreateScheduleRequest
@@ -39,6 +53,23 @@ func createSchedule(svc *service.ScheduleService) fiber.Handler {
 	}
 }
 
+// updateSchedule godoc
+//
+// @Summary      Memperbarui jadwal dan kuota praktik dokter
+// @Description  Akses: admin (permission schedule:update). Menggunakan optimistic locking berbasis field version.
+// @Tags         schedules
+// @Accept       json
+// @Produce      json
+// @Param        id    path      int                          true  "ID jadwal"
+// @Param        body  body      model.UpdateScheduleRequest  true  "Data jadwal dan version terbaru"
+// @Success      200   {object}  helper.WebResponse{data=model.Schedule}
+// @Failure      400   {object}  helper.ErrorResponse  "Validasi gagal"
+// @Failure      401   {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      403   {object}  helper.ErrorResponse  "Tidak memiliki izin"
+// @Failure      404   {object}  helper.ErrorResponse  "Jadwal tidak ditemukan"
+// @Failure      409   {object}  helper.ErrorResponse  "Konflik versi atau kuota di bawah jumlah booking"
+// @Security     BearerAuth
+// @Router       /schedules/{id} [patch]
 func updateSchedule(svc *service.ScheduleService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		id, err := strconv.ParseInt(c.Params("id"), 10, 64)
@@ -57,6 +88,19 @@ func updateSchedule(svc *service.ScheduleService) fiber.Handler {
 	}
 }
 
+// listSchedules godoc
+//
+// @Summary      Daftar jadwal praktik dokter
+// @Description  Akses: semua role terautentikasi (permission schedule:list).
+// @Tags         schedules
+// @Produce      json
+// @Param        doctor_id  query     int     false  "Filter berdasarkan ID dokter"
+// @Param        date       query     string  false  "Filter berdasarkan tanggal (YYYY-MM-DD)"
+// @Success      200        {object}  helper.WebResponse{data=[]model.Schedule}
+// @Failure      400        {object}  helper.ErrorResponse  "Parameter query tidak valid"
+// @Failure      401        {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Security     BearerAuth
+// @Router       /schedules [get]
 func listSchedules(svc *service.ScheduleService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		var doctorID *int64
@@ -75,6 +119,19 @@ func listSchedules(svc *service.ScheduleService) fiber.Handler {
 	}
 }
 
+// getSchedule godoc
+//
+// @Summary      Detail jadwal praktik berdasarkan ID
+// @Description  Akses: semua role terautentikasi (permission schedule:list).
+// @Tags         schedules
+// @Produce      json
+// @Param        id   path      int  true  "ID jadwal"
+// @Success      200  {object}  helper.WebResponse{data=model.Schedule}
+// @Failure      400  {object}  helper.ErrorResponse  "ID jadwal tidak valid"
+// @Failure      401  {object}  helper.ErrorResponse  "Belum terautentikasi"
+// @Failure      404  {object}  helper.ErrorResponse  "Jadwal tidak ditemukan"
+// @Security     BearerAuth
+// @Router       /schedules/{id} [get]
 func getSchedule(svc *service.ScheduleService) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		id, err := strconv.ParseInt(c.Params("id"), 10, 64)

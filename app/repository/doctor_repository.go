@@ -18,6 +18,7 @@ type DoctorRepository interface {
 	WithTx(tx DBTX) DoctorRepository
 	Create(ctx context.Context, d model.Doctor) (model.Doctor, error)
 	FindByID(ctx context.Context, id int64) (model.Doctor, error)
+	FindByUserID(ctx context.Context, userID int64) (model.Doctor, error)
 	Update(ctx context.Context, id int64, req model.UpdateDoctorRequest) (model.Doctor, error)
 	// List mengambil sampai limit baris, terbaru dulu. after == nil berarti halaman pertama.
 	List(ctx context.Context, limit int, afterCreatedAt *time.Time, afterID int64) ([]model.Doctor, error)
@@ -64,6 +65,18 @@ func (r *doctorPostgresRepository) FindByID(ctx context.Context, id int64) (mode
 			return model.Doctor{}, ErrNotFound
 		}
 		return model.Doctor{}, fmt.Errorf("mencari dokter by id: %w", err)
+	}
+	return d, nil
+}
+
+func (r *doctorPostgresRepository) FindByUserID(ctx context.Context, userID int64) (model.Doctor, error) {
+	d, err := scanDoctor(r.db.QueryRow(ctx,
+		`SELECT `+doctorColumns+` FROM doctors WHERE user_id = $1`, userID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return model.Doctor{}, ErrNotFound
+		}
+		return model.Doctor{}, fmt.Errorf("mencari dokter by user_id: %w", err)
 	}
 	return d, nil
 }

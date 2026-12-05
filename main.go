@@ -16,6 +16,7 @@ import (
 	"medicfo/app/service"
 	"medicfo/config"
 	"medicfo/database"
+	_ "medicfo/docs"
 	"medicfo/helper"
 	"medicfo/middleware"
 	"medicfo/route"
@@ -23,11 +24,19 @@ import (
 
 const jwtSecretMinLength = 32
 
+// @title                       MedicFo Backend API
+// @version                     1.0
+// @description                 Sistem Manajemen dan Rekam Medis Rumah Sakit (E-Healthcare Backend) menggunakan Go, Fiber, PostgreSQL, dan MongoDB.
+// @description                 Endpoint terproteksi menggunakan Bearer JWT pada header Authorization.
+// @BasePath                    /api/v1
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Isi dengan format: Bearer <access_token>
 func main() {
 	config.LoadENV()
 	logger := config.NewLogger()
 
-	// Satu binary, tiga peran: api, worker, atau keduanya.
 	role := flag.String("role", config.GetENV("APP_ROLE", "api"), "api | worker | all")
 	flag.Parse()
 	runAPI := *role == "api" || *role == "all"
@@ -60,10 +69,33 @@ func main() {
 	if runAPI {
 		jwtSecret := config.GetENV("JWT_SECRET", "")
 		if len(jwtSecret) < jwtSecretMinLength {
-			logger.Error("JWT_SECRET tidak ada atau terlalu pendek",
-				slog.Int("minLength", jwtSecretMinLength))
+			logger.Error("JWT_SECRET tidak ada atau terlalu pendek", slog.Int("minLength", jwtSecretMinLength))
 			os.Exit(1)
 		}
+
+		mongoClient, err := database.NewMongoClient(context.Background())
+		if err != nil {
+			logger.Error("gagal terhubung ke MongoDB", slog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		defer func() {
+			disconnectCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = mongoClient.Disconnect(disconnectCtx)
+		}()
+		mongoDB := mongoClient.Database(config.GetENV("MONGO_DATABASE", "medicfo_backend"))
+
+		medicalRecordRepo := repository.NewMedicalRecordRepository(mongoDB)
+		if err := medicalRecordRepo.EnsureIndexes(context.Background()); err != nil {
+			logger.Error("gagal membuat index medical_records", slog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		reviewRepo := repository.NewReviewRepository(mongoDB)
+		if err := reviewRepo.EnsureIndexes(context.Background()); err != nil {
+			logger.Error("gagal membuat index doctor_reviews", slog.String("error", err.Error()))
+			os.Exit(1)
+		}
+		analyticsRepo := repository.NewAnalyticsRepository(mongoDB)
 
 		permissionRepo := repository.NewPermissionRepository(pool)
 		rawPermissions, err := permissionRepo.ListRolePermissions(context.Background())
@@ -80,9 +112,9 @@ func main() {
 		)
 		refreshTTL := time.Duration(config.GetENVInt("JWT_REFRESH_TTL_DAYS", 7)) * 24 * time.Hour
 		txManager := repository.NewTxManager(pool)
-
 		userRepo := repository.NewUserRepository(pool)
 		doctorRepo := repository.NewDoctorRepository(pool)
+
 		authSvc := service.NewAuthService(
 			userRepo,
 			repository.NewTokenRepository(pool),
@@ -98,6 +130,16 @@ func main() {
 			repository.NewScheduleCounterRepository(pool),
 			repository.NewOutboxRepository(pool),
 		)
+		appointmentLookupRepo := repository.NewAppointmentLookupRepository(pool)
+		medicalRecordSvc := service.NewMedicalRecordService(
+			medicalRecordRepo,
+			doctorRepo,
+			userRepo,
+			appointmentLookupRepo,
+			permissionSet,
+		)
+		reviewSvc := service.NewReviewService(reviewRepo, doctorRepo)
+		analyticsSvc := service.NewAnalyticsService(analyticsRepo, doctorRepo, permissionSet)
 
 		inspector := config.NewInspector()
 		defer inspector.Close()
@@ -115,14 +157,18 @@ func main() {
 		}
 		middleware.RegisterHTTP(app, logger, allowedOrigins)
 		route.Register(app, route.Dependencies{
-			Pool:                pool,
-			JWT:                 jwtManager,
-			AuthService:         authSvc,
-			DoctorService:       doctorSvc,
-			NotificationService: notificationSvc,
-			Permissions:         permissionSet,
-			ScheduleService:     scheduleSvc,
-			AppointmentService:  appointmentSvc,
+			Pool:                 pool,
+			JWT:                  jwtManager,
+			AuthService:          authSvc,
+			DoctorService:        doctorSvc,
+			NotificationService:  notificationSvc,
+			Permissions:          permissionSet,
+			ScheduleService:      scheduleSvc,
+			AppointmentService:   appointmentSvc,
+			MedicalRecordService: medicalRecordSvc,
+			ReviewService:        reviewSvc,
+			AnalyticsService:     analyticsSvc,
+			EnableSwagger:        config.GetENV("SWAGGER_ENABLED", "false") == "true",
 		})
 
 		port := config.GetENV("APP_PORT", "3000")
