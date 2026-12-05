@@ -16,8 +16,10 @@ type Dependencies struct {
 	JWT                  *helper.JWTManager
 	AuthService          *service.AuthService
 	DoctorService        *service.DoctorService
+	NotificationService  *service.NotificationService
 	Permissions          *helper.PermissionSet
 	ScheduleService      *service.ScheduleService
+	AppointmentService   *service.AppointmentService
 	MedicalRecordService *service.MedicalRecordService
 	ReviewService        *service.ReviewService
 	AnalyticsService     *service.AnalyticsService
@@ -35,10 +37,12 @@ func Register(app *fiber.App, deps Dependencies) {
 	RegisterAuth(api, deps)
 	RegisterDoctor(api, deps)
 	RegisterSchedule(api, deps)
+	RegisterAppointment(api, deps)
+	RegisterNotification(api, deps)
+	RegisterAdmin(api, deps)
 	RegisterMedicalRecord(api, deps)
 	RegisterReview(api, deps)
 	RegisterAnalytics(api, deps)
-	// FT-05: RegisterAppointment(api, deps.AppointmentService)
 }
 
 // ErrorHandler memetakan SEMUA error menjadi envelope di satu tempat.

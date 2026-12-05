@@ -30,15 +30,16 @@ var (
 	ErrTokenExpired           = &AppError{Code: "TOKEN_EXPIRED", Status: http.StatusUnauthorized, Detail: "token has expired"}
 	ErrUnauthorized           = &AppError{Code: "UNAUTHORIZED", Status: http.StatusUnauthorized, Detail: "authentication required"}
 	ErrInternal               = &AppError{Code: "INTERNAL_ERROR", Status: http.StatusInternalServerError, Detail: "internal server error"}
-	ErrBadRequest             = &AppError{Code: "BAD_REQUEST", Status: 400, Detail: "request body tidak valid"}
-	ErrDuplicateUser          = &AppError{Code: "DUPLICATE_USER", Status: 409, Detail: "username atau email sudah terdaftar"}
-	ErrDuplicateDoctor        = &AppError{Code: "DUPLICATE_DOCTOR", Status: 409, Detail: "user ini sudah memiliki profil dokter"}
+	ErrBadRequest             = &AppError{Code: "BAD_REQUEST", Status: http.StatusBadRequest, Detail: "request body tidak valid"}
+	ErrDuplicateUser          = &AppError{Code: "DUPLICATE_USER", Status: http.StatusConflict, Detail: "username atau email sudah terdaftar"}
+	ErrDuplicateDoctor        = &AppError{Code: "DUPLICATE_DOCTOR", Status: http.StatusConflict, Detail: "user ini sudah memiliki profil dokter"}
+	ErrDuplicateAppointment   = &AppError{Code: "DUPLICATE_APPOINTMENT", Status: http.StatusConflict, Detail: "you already have an active appointment for this schedule and date"}
+	ErrInvalidTransition      = &AppError{Code: "INVALID_STATUS_TRANSITION", Status: http.StatusConflict, Detail: "appointment status cannot be changed this way"}
 	ErrUnsupportedMediaType   = &AppError{Code: "UNSUPPORTED_MEDIA_TYPE", Status: http.StatusUnsupportedMediaType, Detail: "content type must be application/json"}
 	ErrServiceUnavailable     = &AppError{Code: "SERVICE_UNAVAILABLE", Status: http.StatusServiceUnavailable, Detail: "service temporarily unavailable"}
 )
 
 // AsAppError mengubah error apa pun menjadi *AppError.
-// Error yang bukan *AppError dianggap internal (fail-closed, fallback 500).
 func AsAppError(err error) *AppError {
 	var ae *AppError
 	if errors.As(err, &ae) {
