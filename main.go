@@ -79,16 +79,26 @@ func main() {
 			time.Duration(config.GetENVInt("JWT_ACCESS_TTL_MINUTES", 15))*time.Minute,
 		)
 		refreshTTL := time.Duration(config.GetENVInt("JWT_REFRESH_TTL_DAYS", 7)) * 24 * time.Hour
+		txManager := repository.NewTxManager(pool)
 
+		userRepo := repository.NewUserRepository(pool)
+		doctorRepo := repository.NewDoctorRepository(pool)
 		authSvc := service.NewAuthService(
-			repository.NewUserRepository(pool),
+			userRepo,
 			repository.NewTokenRepository(pool),
 			jwtManager,
-			repository.NewTxManager(pool),
+			txManager,
 			refreshTTL,
 		)
-		userRepo := repository.NewUserRepository(pool)
-		doctorSvc := service.NewDoctorService(repository.NewDoctorRepository(pool), userRepo)
+		doctorSvc := service.NewDoctorService(doctorRepo, userRepo)
+		scheduleSvc := service.NewScheduleService(repository.NewScheduleRepository(pool), doctorRepo)
+		appointmentSvc := service.NewAppointmentService(
+			txManager,
+			repository.NewAppointmentRepository(pool),
+			repository.NewScheduleCounterRepository(pool),
+			repository.NewOutboxRepository(pool),
+		)
+
 		inspector := config.NewInspector()
 		defer inspector.Close()
 		notificationSvc := service.NewNotificationService(
@@ -111,6 +121,8 @@ func main() {
 			DoctorService:       doctorSvc,
 			NotificationService: notificationSvc,
 			Permissions:         permissionSet,
+			ScheduleService:     scheduleSvc,
+			AppointmentService:  appointmentSvc,
 		})
 
 		port := config.GetENV("APP_PORT", "3000")

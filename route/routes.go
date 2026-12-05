@@ -15,6 +15,8 @@ type Dependencies struct {
 	DoctorService       *service.DoctorService
 	NotificationService *service.NotificationService
 	Permissions         *helper.PermissionSet
+	ScheduleService     *service.ScheduleService
+	AppointmentService  *service.AppointmentService
 }
 
 // Register memasang seluruh API di bawah /api/v1.
@@ -23,9 +25,10 @@ func Register(app *fiber.App, deps Dependencies) {
 	api.Get("/health", healthCheck(deps.Pool))
 	RegisterAuth(api, deps)
 	RegisterDoctor(api, deps)
+	RegisterSchedule(api, deps)
+	RegisterAppointment(api, deps)
 	RegisterNotification(api, deps)
 	RegisterAdmin(api, deps)
-	// FT-05: RegisterAppointment(api, deps.AppointmentService)
 }
 
 // ErrorHandler memetakan SEMUA error menjadi envelope di satu tempat.
