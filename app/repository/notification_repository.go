@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,8 +13,9 @@ import (
 
 type NotificationRepository interface {
 	WithTx(tx DBTX) NotificationRepository
-	// Claim mengembalikan false bila event ini sudah pernah tercatat.
-	Claim(ctx context.Context, n model.Notification) (bool, error)
+	// Claim mengembalikan claimed=true untuk row baru. sent=true berarti delivery sudah sukses.
+	Claim(ctx context.Context, n model.Notification) (claimed bool, sent bool, err error)
+	MarkSent(ctx context.Context, outboxID int64) error
 	FindByUser(ctx context.Context, userID int64, limit int) ([]model.Notification, error)
 	Count(ctx context.Context) (int, error)
 }
@@ -29,22 +31,35 @@ func (r *notificationPostgresRepository) WithTx(tx DBTX) NotificationRepository 
 }
 
 // Claim memakai ON CONFLICT DO NOTHING, bukan cek-then-insert: dua salinan task yang datang bersamaan tetap menghasilkan satu baris notifikasi.
-func (r *notificationPostgresRepository) Claim(ctx context.Context, n model.Notification) (bool, error) {
+func (r *notificationPostgresRepository) Claim(ctx context.Context, n model.Notification) (bool, bool, error) {
 	var id int64
 	err := r.db.QueryRow(ctx, `
-		INSERT INTO notifications (outbox_id, user_id, channel, subject, body)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO notifications (outbox_id, user_id, channel, subject, body, sent_at)
+		VALUES ($1, $2, $3, $4, $5, NULL)
 		ON CONFLICT (outbox_id) DO NOTHING
 		RETURNING id`,
 		n.OutboxID, n.UserID, n.Channel, n.Subject, n.Body,
 	).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+	if err == nil {
+		return true, false, nil
 	}
-	if err != nil {
-		return false, fmt.Errorf("mencatat notifikasi: %w", err)
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return false, false, fmt.Errorf("mencatat notifikasi: %w", err)
 	}
-	return true, nil
+
+	var sentAt *time.Time
+	if err := r.db.QueryRow(ctx, `SELECT sent_at FROM notifications WHERE outbox_id = $1`, n.OutboxID).Scan(&sentAt); err != nil {
+		return false, false, fmt.Errorf("memeriksa status notifikasi: %w", err)
+	}
+	return false, sentAt != nil, nil
+}
+
+func (r *notificationPostgresRepository) MarkSent(ctx context.Context, outboxID int64) error {
+	if _, err := r.db.Exec(ctx,
+		`UPDATE notifications SET sent_at = NOW() WHERE outbox_id = $1 AND sent_at IS NULL`, outboxID); err != nil {
+		return fmt.Errorf("menandai notifikasi terkirim: %w", err)
+	}
+	return nil
 }
 
 // FindByUser mengurutkan berdasarkan outbox_id, bukan id notifikasi, agar urutan yang dilihat user mengikuti urutan event.

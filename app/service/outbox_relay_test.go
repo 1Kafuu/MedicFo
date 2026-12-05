@@ -72,6 +72,12 @@ func newTestRelay(outbox repository.OutboxRelayRepository, tx TxOnceRunner, queu
 	return NewOutboxRelay(outbox, tx, queue, logger, time.Second, 10)
 }
 
+func TestOutboxTaskIDUsesCanonicalFormat(t *testing.T) {
+	if got := outboxTaskID(42); got != "outbox:42" {
+		t.Fatalf("task ID = %q, want outbox:42", got)
+	}
+}
+
 func TestRelayOnceMarksOnlyPublishedEvents(t *testing.T) {
 	outbox := &fakeOutboxRepo{events: []model.OutboxEvent{{ID: 1}, {ID: 2}, {ID: 3}}}
 	queueCalls := 0

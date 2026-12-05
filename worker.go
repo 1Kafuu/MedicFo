@@ -15,7 +15,7 @@ import (
 	"medicfo/helper"
 )
 
-// startWorker menyalakan relay outbox dan queue worker. 
+// startWorker menyalakan relay outbox dan queue worker.
 // Mengembalikan fungsi untuk menghentikan keduanya saat context dibatalkan.
 func startWorker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool) (func(), error) {
 	mailer, err := helper.NewLogMailer(
@@ -55,7 +55,7 @@ func startWorker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool) (
 	)
 
 	mux := asynq.NewServeMux()
-	mux.HandleFunc(model.TaskSendNotification, worker.HandleSend)
+	mux.HandleFunc(model.TaskAppointmentReminder, worker.HandleSend)
 
 	server := config.NewWorkerServer(logger)
 	if err := server.Start(mux); err != nil {

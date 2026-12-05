@@ -12,14 +12,14 @@ import (
 
 var errUnknownEvent = errors.New("unknown event type")
 
-// BuildMessage menyusun pesan dari event. Fungsi murni: tidak menyentuh database, Redis, atau mailer sehingga mudah diuji.
+// BuildMessage menyusun pesan dari canonical event. Nama pasien/dokter tidak dibawa event.
 func BuildMessage(eventType string, e model.AppointmentNotificationEvent, user model.User) (model.Message, error) {
 	if eventType != model.EventAppointmentCreated {
 		return model.Message{}, fmt.Errorf("%w: %q", errUnknownEvent, eventType)
 	}
 	appointmentDate := strings.TrimSpace(e.AppointmentDate)
-	if e.UserID <= 0 || e.AppointmentID <= 0 || e.QueueNumber <= 0 ||
-		appointmentDate == "" || strings.TrimSpace(e.PatientName) == "" || strings.TrimSpace(e.DoctorName) == "" {
+	if e.PatientID <= 0 || e.AppointmentID <= 0 || e.ScheduleID <= 0 || e.QueueNumber <= 0 ||
+		e.Status != model.AppointmentStatusBooked || appointmentDate == "" {
 		return model.Message{}, fmt.Errorf("%w: data appointment tidak lengkap", helper.ErrPermanentDelivery)
 	}
 	if _, err := time.Parse("2006-01-02", appointmentDate); err != nil {
@@ -33,8 +33,8 @@ func BuildMessage(eventType string, e model.AppointmentNotificationEvent, user m
 		To:      user.Email,
 		Subject: fmt.Sprintf("Pengingat antrean %s", appointmentDate),
 		Body: fmt.Sprintf(
-			"Halo %s, Anda memiliki antrean dengan %s pada tanggal %s. Nomor antrean Anda adalah %d.",
-			e.PatientName, e.DoctorName, appointmentDate, e.QueueNumber,
+			"Anda memiliki antrean pada tanggal %s. Nomor antrean Anda adalah %d.",
+			appointmentDate, e.QueueNumber,
 		),
 	}, nil
 }

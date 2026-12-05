@@ -7,8 +7,9 @@ const EventAppointmentCreated = "appointment.created"
 
 // Nama jenis task dan queue Asynq yang dipakai worker notifikasi.
 const (
-	TaskSendNotification = "notification:send"
-	QueueNotifications   = "notifications"
+	TaskAppointmentReminder = "notification:appointment-reminder"
+	QueueNotifications      = "notifications"
+	AppointmentStatusBooked = "booked"
 )
 
 // OutboxEvent adalah satu baris outbox yang belum dipublish.
@@ -19,16 +20,14 @@ type OutboxEvent struct {
 	CreatedAt time.Time
 }
 
-// AppointmentNotificationEvent adalah payload event appointment.created yang dikonsumsi worker.
-// Tag JSON mengikuti kontrak event yang ditulis producer booking, termasuk schedule_id yang boleh kosong.
+// AppointmentNotificationEvent adalah payload canonical appointment.created dari booking.
 type AppointmentNotificationEvent struct {
-	AppointmentID   int64  `json:"appointment_id"`
-	UserID          int64  `json:"user_id"`
-	ScheduleID      int64  `json:"schedule_id,omitempty"`
-	AppointmentDate string `json:"appointment_date"`
-	QueueNumber     int    `json:"queue_number"`
-	PatientName     string `json:"patient_name"`
-	DoctorName      string `json:"doctor_name"`
+	AppointmentID   int64  `json:"appointmentId"`
+	PatientID       int64  `json:"patientId"`
+	ScheduleID      int64  `json:"scheduleId"`
+	AppointmentDate string `json:"appointmentDate"`
+	QueueNumber     int    `json:"queueNumber"`
+	Status          string `json:"status"`
 }
 
 // NotificationJob adalah isi task yang dikirim relay ke Asynq.
@@ -41,18 +40,19 @@ type NotificationJob struct {
 
 // Message adalah pesan yang akan dikirim mailer.
 type Message struct {
-	To      string
-	Subject string
-	Body    string
+	To             string
+	Subject        string
+	Body           string
+	IdempotencyKey string
 }
 
 // Notification adalah bukti terkirimnya satu event ke seorang user.
 type Notification struct {
-	ID       int64     `json:"id"`
-	OutboxID int64     `json:"outboxId"`
-	UserID   int64     `json:"userId"`
-	Channel  string    `json:"channel"`
-	Subject  string    `json:"subject"`
-	Body     string    `json:"body"`
-	SentAt   time.Time `json:"sentAt"`
+	ID       int64      `json:"id"`
+	OutboxID int64      `json:"outboxId"`
+	UserID   int64      `json:"userId"`
+	Channel  string     `json:"channel"`
+	Subject  string     `json:"subject"`
+	Body     string     `json:"body"`
+	SentAt   *time.Time `json:"sentAt,omitempty"`
 }

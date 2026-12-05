@@ -20,13 +20,9 @@ type fakeUserRepo struct {
 	notFound bool
 }
 
-func (f *fakeUserRepo) WithTx(repository.DBTX) repository.UserRepository { return f }
-func (f *fakeUserRepo) Create(context.Context, model.User) (model.User, error) {
-	return f.user, nil
-}
-func (f *fakeUserRepo) FindByEmail(context.Context, string) (model.User, error) {
-	return f.user, nil
-}
+func (f *fakeUserRepo) WithTx(repository.DBTX) repository.UserRepository        { return f }
+func (f *fakeUserRepo) Create(context.Context, model.User) (model.User, error)  { return f.user, nil }
+func (f *fakeUserRepo) FindByEmail(context.Context, string) (model.User, error) { return f.user, nil }
 func (f *fakeUserRepo) FindByID(context.Context, int64) (model.User, error) {
 	if f.notFound {
 		return model.User{}, repository.ErrNotFound
@@ -36,31 +32,32 @@ func (f *fakeUserRepo) FindByID(context.Context, int64) (model.User, error) {
 
 type fakeNotificationRepo struct {
 	claimed  bool
+	sent     bool
 	calls    int
 	total    int
 	countErr error
 }
 
 func (f *fakeNotificationRepo) WithTx(repository.DBTX) repository.NotificationRepository { return f }
-func (f *fakeNotificationRepo) Claim(_ context.Context, _ model.Notification) (bool, error) {
+func (f *fakeNotificationRepo) Claim(context.Context, model.Notification) (bool, bool, error) {
 	f.calls++
-	return f.claimed, nil
+	return f.claimed, f.sent, nil
 }
+func (f *fakeNotificationRepo) MarkSent(context.Context, int64) error { return nil }
 func (f *fakeNotificationRepo) FindByUser(context.Context, int64, int) ([]model.Notification, error) {
 	return nil, nil
 }
-
-func (f *fakeNotificationRepo) Count(context.Context) (int, error) {
-	return f.total, f.countErr
-}
+func (f *fakeNotificationRepo) Count(context.Context) (int, error) { return f.total, f.countErr }
 
 type fakeMailer struct {
 	calls int
+	last  model.Message
 	err   error
 }
 
-func (f *fakeMailer) Send(context.Context, model.Message) error {
+func (f *fakeMailer) Send(_ context.Context, msg model.Message) error {
 	f.calls++
+	f.last = msg
 	return f.err
 }
 
@@ -76,7 +73,7 @@ func newNotificationTask(t *testing.T, outboxID int64, eventType string, event m
 	if err != nil {
 		t.Fatal(err)
 	}
-	return asynq.NewTask(model.TaskSendNotification, payload)
+	return asynq.NewTask(model.TaskAppointmentReminder, payload)
 }
 
 func newTestWorker(users repository.UserRepository, notifications repository.NotificationRepository, mailer helper.Mailer) *NotificationWorker {
@@ -84,86 +81,80 @@ func newTestWorker(users repository.UserRepository, notifications repository.Not
 	return NewNotificationWorker(users, notifications, fakeTxOnce{}, mailer, logger)
 }
 
-func TestHandleSendSendsOnce(t *testing.T) {
-	event := model.AppointmentNotificationEvent{
-		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
-		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
+func validNotificationEvent() model.AppointmentNotificationEvent {
+	return model.AppointmentNotificationEvent{
+		PatientID: 21, AppointmentID: 98, ScheduleID: 5,
+		AppointmentDate: "2026-11-26", QueueNumber: 7,
+		Status: model.AppointmentStatusBooked,
 	}
+}
+
+func TestHandleSendSendsOnceWithStableIdempotencyKey(t *testing.T) {
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: true}
 	mailer := &fakeMailer{}
 	worker := newTestWorker(users, notifications, mailer)
 
-	if err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event)); err != nil {
+	if err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, validNotificationEvent())); err != nil {
 		t.Fatalf("HandleSend: %v", err)
 	}
 	if mailer.calls != 1 || notifications.calls != 1 {
-		t.Errorf("mailer=%d claim=%d, ingin 1 dan 1", mailer.calls, notifications.calls)
+		t.Errorf("mailer=%d claim=%d, want 1 and 1", mailer.calls, notifications.calls)
+	}
+	if mailer.last.IdempotencyKey != "outbox:9" {
+		t.Errorf("idempotency key = %q, want outbox:9", mailer.last.IdempotencyKey)
 	}
 }
 
-func TestHandleSendSkipsAlreadyClaimed(t *testing.T) {
-	event := model.AppointmentNotificationEvent{
-		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
-		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
-	}
+func TestHandleSendSkipsAlreadySentNotification(t *testing.T) {
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
-	notifications := &fakeNotificationRepo{claimed: false}
+	notifications := &fakeNotificationRepo{sent: true}
 	mailer := &fakeMailer{}
 	worker := newTestWorker(users, notifications, mailer)
 
-	if err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event)); err != nil {
+	if err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, validNotificationEvent())); err != nil {
 		t.Fatalf("HandleSend: %v", err)
 	}
 	if mailer.calls != 0 {
-		t.Errorf("mailer dipanggil %d kali pada task duplikat", mailer.calls)
+		t.Errorf("mailer calls = %d, want 0 for sent notification", mailer.calls)
 	}
 }
 
 func TestHandleSendPermanentFailureSkipsRetry(t *testing.T) {
-	event := model.AppointmentNotificationEvent{
-		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
-		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
-	}
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: true}
 	mailer := &fakeMailer{err: helper.ErrPermanentDelivery}
 	worker := newTestWorker(users, notifications, mailer)
 
-	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event))
+	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, validNotificationEvent()))
 	if !errors.Is(err, asynq.SkipRetry) {
-		t.Fatalf("err = %v, ingin SkipRetry", err)
+		t.Fatalf("err = %v, want SkipRetry", err)
 	}
 }
 
 func TestHandleSendTransientFailureAllowsRetry(t *testing.T) {
-	event := model.AppointmentNotificationEvent{
-		UserID: 21, AppointmentID: 98, AppointmentDate: "2026-11-26",
-		QueueNumber: 7, PatientName: "Budi", DoctorName: "dr. Sinta",
-	}
 	users := &fakeUserRepo{user: model.User{ID: 21, Email: "budi@mail.com"}}
 	notifications := &fakeNotificationRepo{claimed: true}
 	mailer := &fakeMailer{err: errors.New("smtp sedang down")}
 	worker := newTestWorker(users, notifications, mailer)
 
-	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event))
+	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, validNotificationEvent()))
 	if err == nil || errors.Is(err, asynq.SkipRetry) {
-		t.Fatalf("err = %v, ingin error biasa agar task di-retry", err)
+		t.Fatalf("err = %v, want retryable error", err)
 	}
 }
 
 func TestHandleSendUnknownUserSkipsRetry(t *testing.T) {
-	event := model.AppointmentNotificationEvent{UserID: 21, AppointmentDate: "2026-11-26"}
 	users := &fakeUserRepo{notFound: true}
 	notifications := &fakeNotificationRepo{}
 	mailer := &fakeMailer{}
 	worker := newTestWorker(users, notifications, mailer)
 
-	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, event))
+	err := worker.HandleSend(context.Background(), newNotificationTask(t, 9, model.EventAppointmentCreated, validNotificationEvent()))
 	if !errors.Is(err, asynq.SkipRetry) {
-		t.Fatalf("err = %v, ingin SkipRetry", err)
+		t.Fatalf("err = %v, want SkipRetry", err)
 	}
 	if mailer.calls != 0 || notifications.calls != 0 {
-		t.Error("user tidak ditemukan tidak boleh mengirim atau mengklaim")
+		t.Error("unknown user must not send or claim")
 	}
 }

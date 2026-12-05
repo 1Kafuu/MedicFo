@@ -14,7 +14,7 @@ import (
 	"medicfo/helper"
 )
 
-// NotificationWorker mengerjakan task notification:send.
+// NotificationWorker mengerjakan task notification:appointment-reminder.
 type NotificationWorker struct {
 	users         repository.UserRepository
 	notifications repository.NotificationRepository
@@ -36,7 +36,7 @@ func NewNotificationWorker(
 	}
 }
 
-// HandleSend idempoten: UNIQUE (outbox_id) pada tabel notifications memastikan task yang dikirim ulang tidak mengirim pesan kedua kalinya.
+// HandleSend memakai row delivery pending/sent dan IdempotencyKey provider yang stabil.
 func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) error {
 	var job model.NotificationJob
 	if err := json.Unmarshal(task.Payload(), &job); err != nil {
@@ -54,9 +54,9 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) e
 		return fmt.Errorf("%w: event %q tidak dikenal", asynq.SkipRetry, job.EventType)
 	}
 
-	user, err := w.users.FindByID(ctx, event.UserID)
+	user, err := w.users.FindByID(ctx, event.PatientID)
 	if errors.Is(err, repository.ErrNotFound) {
-		return fmt.Errorf("%w: user %d tidak ditemukan", asynq.SkipRetry, event.UserID)
+		return fmt.Errorf("%w: user %d tidak ditemukan", asynq.SkipRetry, event.PatientID)
 	}
 	if err != nil {
 		return err // gangguan database: layak dicoba lagi
@@ -67,32 +67,47 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) e
 		return fmt.Errorf("%w: %v", asynq.SkipRetry, err)
 	}
 
-	alreadySent := false
+	var claimed, sent bool
 	err = w.tx.WithTxOnce(ctx, func(tx repository.DBTX) error {
-		claimed, err := w.notifications.WithTx(tx).Claim(ctx, model.Notification{
+		claimed, sent, err = w.notifications.WithTx(tx).Claim(ctx, model.Notification{
 			OutboxID: job.OutboxID,
 			UserID:   user.ID,
 			Channel:  "email",
 			Subject:  msg.Subject,
 			Body:     msg.Body,
 		})
-		if err != nil {
-			return err
-		}
-		if !claimed {
-			alreadySent = true
-			return nil
-		}
-		// Pengiriman dan claim berada dalam satu transaction: gagal kirim membatalkan claim, sukses kirim mengunci claim.
-		return w.mailer.Send(ctx, msg)
+		return err
 	})
-	if errors.Is(err, helper.ErrPermanentDelivery) {
-		return fmt.Errorf("%w: %v", asynq.SkipRetry, err)
-	}
 	if err != nil {
 		return err
 	}
+	if sent {
+		w.logProcessed(ctx, job, true)
+		return nil
+	}
 
+	msg.IdempotencyKey = fmt.Sprintf("outbox:%d", job.OutboxID)
+	if !claimed {
+		// Pending claim from an earlier attempt: retry same provider key.
+	}
+	if err := w.mailer.Send(ctx, msg); err != nil {
+		if errors.Is(err, helper.ErrPermanentDelivery) {
+			return fmt.Errorf("%w: %v", asynq.SkipRetry, err)
+		}
+		return err
+	}
+
+	err = w.tx.WithTxOnce(ctx, func(tx repository.DBTX) error {
+		return w.notifications.WithTx(tx).MarkSent(ctx, job.OutboxID)
+	})
+	if err != nil {
+		return err
+	}
+	w.logProcessed(ctx, job, false)
+	return nil
+}
+
+func (w *NotificationWorker) logProcessed(ctx context.Context, job model.NotificationJob, alreadySent bool) {
 	retry, _ := asynq.GetRetryCount(ctx)
 	w.logger.Info("notifikasi_diproses",
 		slog.Int64("outbox_id", job.OutboxID),
@@ -100,5 +115,4 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, task *asynq.Task) e
 		slog.Int("retry", retry),
 		slog.Bool("sudah_terkirim", alreadySent),
 	)
-	return nil
 }

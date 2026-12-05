@@ -111,6 +111,10 @@ func (r *OutboxRelay) RelayOnce(ctx context.Context) (int, error) {
 	return published, enqueueErr
 }
 
+func outboxTaskID(outboxID int64) string {
+	return fmt.Sprintf("outbox:%d", outboxID)
+}
+
 func (r *OutboxRelay) publish(ctx context.Context, event model.OutboxEvent) error {
 	job := model.NotificationJob{
 		OutboxID: event.ID, EventType: event.EventType, Payload: event.Payload,
@@ -123,7 +127,7 @@ func (r *OutboxRelay) publish(ctx context.Context, event model.OutboxEvent) erro
 	opts := []asynq.Option{
 		// TaskID dari id outbox menutup celah relay mati setelah enqueue
 		// tetapi sebelum commit. Task duplikat ditolak Redis.
-		asynq.TaskID(fmt.Sprintf("outbox-%d", event.ID)),
+		asynq.TaskID(outboxTaskID(event.ID)),
 		asynq.Queue(model.QueueNotifications),
 		asynq.MaxRetry(5),
 		asynq.Timeout(30 * time.Second),
@@ -133,7 +137,7 @@ func (r *OutboxRelay) publish(ctx context.Context, event model.OutboxEvent) erro
 		opts = append(opts, asynq.ProcessIn(delay))
 	}
 
-	task := asynq.NewTask(model.TaskSendNotification, payload, opts...)
+	task := asynq.NewTask(model.TaskAppointmentReminder, payload, opts...)
 	_, err = r.queue.EnqueueContext(ctx, task)
 	if errors.Is(err, asynq.ErrTaskIDConflict) {
 		return nil // sudah pernah di-enqueue pada putaran sebelumnya
