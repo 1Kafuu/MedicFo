@@ -9,13 +9,14 @@ import (
 )
 
 type Dependencies struct {
-	Pool               *pgxpool.Pool
-	JWT                *helper.JWTManager
-	AuthService        *service.AuthService
-	DoctorService      *service.DoctorService
-	Permissions        *helper.PermissionSet
-	ScheduleService    *service.ScheduleService
-	AppointmentService *service.AppointmentService
+	Pool                *pgxpool.Pool
+	JWT                 *helper.JWTManager
+	AuthService         *service.AuthService
+	DoctorService       *service.DoctorService
+	NotificationService *service.NotificationService
+	Permissions         *helper.PermissionSet
+	ScheduleService     *service.ScheduleService
+	AppointmentService  *service.AppointmentService
 }
 
 // Register memasang seluruh API di bawah /api/v1.
@@ -26,6 +27,8 @@ func Register(app *fiber.App, deps Dependencies) {
 	RegisterDoctor(api, deps)
 	RegisterSchedule(api, deps)
 	RegisterAppointment(api, deps)
+	RegisterNotification(api, deps)
+	RegisterAdmin(api, deps)
 }
 
 // ErrorHandler memetakan SEMUA error menjadi envelope di satu tempat.

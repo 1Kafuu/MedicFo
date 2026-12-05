@@ -123,6 +123,7 @@ func repoRoot() (string, error) {
 func cleanDatabase(ctx context.Context) error {
 	_, err := testPool.Exec(ctx, `
 		TRUNCATE TABLE
+			notifications,
 			appointments,
 			schedule_counters,
 			outbox,
