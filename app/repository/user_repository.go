@@ -18,6 +18,7 @@ var (
 	ErrDuplicate       = errors.New("resource already exists")
 	ErrVersionConflict = errors.New("schedule version conflict")
 	ErrQuotaExceeded   = errors.New("schedule quota conflict")
+	ErrForbidden       = errors.New("resource access denied")
 )
 
 type UserRepository interface {
