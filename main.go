@@ -140,6 +140,7 @@ func main() {
 		)
 		reviewSvc := service.NewReviewService(reviewRepo, doctorRepo)
 		analyticsSvc := service.NewAnalyticsService(analyticsRepo, doctorRepo, permissionSet)
+		reportSvc := service.NewReportService(repository.NewReportRepository(pool))
 
 		inspector := config.NewInspector()
 		defer inspector.Close()
@@ -168,6 +169,7 @@ func main() {
 			MedicalRecordService: medicalRecordSvc,
 			ReviewService:        reviewSvc,
 			AnalyticsService:     analyticsSvc,
+			ReportService:        reportSvc,
 			EnableSwagger:        config.GetENV("SWAGGER_ENABLED", "false") == "true",
 		})
 

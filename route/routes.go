@@ -23,6 +23,7 @@ type Dependencies struct {
 	MedicalRecordService *service.MedicalRecordService
 	ReviewService        *service.ReviewService
 	AnalyticsService     *service.AnalyticsService
+	ReportService        *service.ReportService
 	EnableSwagger        bool
 }
 
@@ -43,6 +44,7 @@ func Register(app *fiber.App, deps Dependencies) {
 	RegisterMedicalRecord(api, deps)
 	RegisterReview(api, deps)
 	RegisterAnalytics(api, deps)
+	RegisterReport(api, deps)
 }
 
 // ErrorHandler memetakan SEMUA error menjadi envelope di satu tempat.
