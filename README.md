@@ -30,7 +30,7 @@ Detail mekanisme tiap fitur → bagian "Fitur Sistem" di atas.
 | Role | Hak Akses Utama |
 | --- | --- |
 | `admin` | Kelola akun dokter, jadwal & kuota, laporan, monitoring sistem |
-| `doctor` | Antrean pasiennya, isi RME, balas ulasan, lihat laporan |
+| `doctor` | Antrean pasiennya, isi RME, balas ulasan, lihat laporan analytics |
 | `receptionist` | Verifikasi kedatangan, update status antrean, ekspor rekap harian |
 | `patient` | Booking & batalkan antrean, baca RME miliknya, buat ulasan |
 
@@ -182,22 +182,37 @@ Detail mekanisme tiap fitur → bagian "Fitur Sistem" di atas.
 
 ## Cara Menjalankan
 
+### Docker Compose
+
 ```bash
-# 1. Salin env
+# 1. Salin env lalu isi minimal DB_PASSWORD dan JWT_SECRET (minimal 32 karakter)
+cp .env.example .env
+
+# 2. Build image dan jalankan API, worker, PostgreSQL, MongoDB, dan Redis
+docker compose up -d --build
+
+# 3. Cek status container dan health API
+docker compose ps
+curl http://localhost:8080/api/v1/health
+```
+
+API dan worker memakai image yang sama; worker dijalankan dengan `APP_ROLE=worker`. Migration di folder `migrations/` dijalankan otomatis saat volume PostgreSQL dibuat pertama kali. Hanya API yang membuka port ke host; database dan Redis tetap berada di dalam network Compose. Log API dan worker disimpan pada volume terpisah (`api_logs`, `worker_logs`). Swagger dapat diaktifkan dengan `SWAGGER_ENABLED=true` di `.env`.
+
+### Tanpa Docker Compose
+
+```bash
 cp .env.example .env   # isi DSN PostgreSQL, URI MongoDB, Redis addr, JWT secret
 
-# 2. Jalankan database
-docker compose up -d postgres mongo redis   # setelah FT-14 ter-merge
+for f in migrations/*.sql; do
+  psql -U postgres -d medicfo_backend -f "$f"
+done
 
-# 3. Jalankan migration
-go run ./migrations   # atau psql -f migrations/001_init.sql
-
-# 4. Jalankan API
-go run main.go
-
-# Server di http://localhost:8080/api/v1
+go run .               # API (bawaan)
+go run . -role=worker  # worker relay + Asynq
 ```
+
+API tersedia di `http://localhost:3000/api/v1` saat dijalankan langsung, atau `http://localhost:8080/api/v1` lewat Compose.
 
 ## Teknologi
 
-Go 1.22+ · Fiber · PostgreSQL (pgx) · MongoDB · Redis + Asynq · JWT · Bcrypt · Docker Compose · Swagger (swaggo)
+Go 1.26+ · Fiber · PostgreSQL (pgx) · MongoDB · Redis + Asynq · JWT · Bcrypt · Docker Compose · Swagger (swaggo)

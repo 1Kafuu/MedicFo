@@ -136,7 +136,9 @@ func (r *appointmentPostgresRepository) FindByDoctor(ctx context.Context, id, do
 
 func (r *appointmentPostgresRepository) TransitionStatus(ctx context.Context, id int64, from, to string, doctorUserID *int64) (model.Appointment, error) {
 	a, err := scanAppointment(r.db.QueryRow(ctx,
-		`UPDATE appointments AS a SET status = $3
+		`UPDATE appointments AS a
+		 SET status = $3::varchar,
+		     checked_in_at = CASE WHEN $3::varchar = 'checked_in' THEN NOW() ELSE a.checked_in_at END
 		 WHERE a.id = $1 AND a.status = $2
 		   AND ($4::bigint IS NULL OR EXISTS (
 				SELECT 1 FROM doctor_schedules s

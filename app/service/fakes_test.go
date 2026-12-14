@@ -468,13 +468,13 @@ func newTestAppEnv(t *testing.T) testAppEnv {
 	perms := helper.NewPermissionSet(map[string][]string{
 		"admin": {
 			"medical_record:write", "medical_record:read:any",
-			"review:create", "review:reply", "review:read", "report:read",
+			"review:create", "review:reply", "review:read", "report:read", "report:export",
 		},
 		"doctor": {
 			"medical_record:write", "medical_record:read:any",
 			"review:reply", "review:read", "report:read",
 		},
-		"receptionist": {"report:read"},
+		"receptionist": {"report:export"},
 		"patient":      {"review:create", "review:read"},
 	})
 

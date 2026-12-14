@@ -40,6 +40,19 @@ definitions:
       success:
         type: boolean
     type: object
+  model.AppointmentReport:
+    properties:
+      checkedInAt:
+        type: string
+      doctorName:
+        type: string
+      patientName:
+        type: string
+      queueNumber:
+        type: integer
+      status:
+        type: string
+    type: object
   model.CreateDoctorRequest:
     properties:
       name:
@@ -1230,6 +1243,52 @@ paths:
       summary: Riwayat rekam medis pasien berdasarkan patient ID
       tags:
       - medical-records
+  /reports/appointments:
+    get:
+      description: 'Akses: admin dan receptionist (permission report:export). Format
+        dipilih dari header Accept: application/json atau text/csv.'
+      parameters:
+      - description: Tanggal kunjungan (YYYY-MM-DD)
+        in: query
+        name: date
+        required: true
+        type: string
+      produces:
+      - application/json
+      - text/csv
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/helper.WebResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.AppointmentReport'
+                  type: array
+              type: object
+        "400":
+          description: Tanggal tidak valid
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "401":
+          description: Belum terautentikasi
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "403":
+          description: Tidak memiliki izin
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+        "406":
+          description: Format Accept tidak didukung
+          schema:
+            $ref: '#/definitions/helper.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Ekspor laporan antrean harian
+      tags:
+      - reports
   /reports/doctor-ratings:
     get:
       description: 'Akses: doctor dan admin (permission report:read). Menggunakan
