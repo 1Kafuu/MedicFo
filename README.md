@@ -36,139 +36,333 @@ Detail mekanisme tiap fitur → bagian "Fitur Sistem" di atas.
 
 ## Rancangan Database
 
-![ERD MedicFo](./DATABASE.ERD.png)
+```mermaid
+erDiagram
+    ROLES ||--o{ USERS : has
+    USERS ||--o{ REFRESH_TOKENS : owns
+    USERS ||--o| DOCTORS : profiles
+    ROLES ||--o{ ROLE_PERMISSIONS : grants
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : contains
+    DOCTORS ||--o{ DOCTOR_SCHEDULES : defines
+    DOCTOR_SCHEDULES ||--o{ SCHEDULE_COUNTERS : tracks
+    USERS ||--o{ APPOINTMENTS : books
+    DOCTOR_SCHEDULES ||--o{ APPOINTMENTS : receives
+    OUTBOX ||--o| NOTIFICATIONS : produces
+    USERS ||--o{ NOTIFICATIONS : receives
+
+    ROLES {
+        varchar name PK
+        varchar description
+        timestamptz created_at
+    }
+
+    USERS {
+        bigint id PK
+        varchar username UK
+        varchar email UK
+        varchar password
+        varchar role FK
+        boolean is_active
+        timestamptz created_at
+    }
+
+    REFRESH_TOKENS {
+        bigint id PK
+        bigint user_id FK
+        text token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
+    }
+
+    PERMISSIONS {
+        varchar name PK
+        varchar description
+    }
+
+    ROLE_PERMISSIONS {
+        varchar role_name PK, FK
+        varchar permission_name PK, FK
+    }
+
+    DOCTORS {
+        int id PK
+        bigint user_id FK, UK
+        varchar name
+        varchar specialization
+        varchar phone
+        timestamptz created_at
+    }
+
+    DOCTOR_SCHEDULES {
+        int id PK
+        bigint doctor_id FK
+        smallint day_of_week
+        time start_time
+        time end_time
+        int quota
+        int version
+        timestamptz created_at
+    }
+
+    SCHEDULE_COUNTERS {
+        bigint schedule_id PK, FK
+        date schedule_date PK
+        int booked_count
+    }
+
+    APPOINTMENTS {
+        bigint id PK
+        bigint patient_id FK
+        bigint schedule_id FK
+        date appointment_date
+        int queue_number
+        varchar status
+        timestamptz checked_in_at
+        timestamptz created_at
+    }
+
+    OUTBOX {
+        bigint id PK
+        varchar event_type
+        jsonb payload
+        timestamptz created_at
+        timestamptz published_at
+    }
+
+    NOTIFICATIONS {
+        bigint id PK
+        bigint outbox_id FK, UK
+        bigint user_id FK
+        varchar channel
+        varchar subject
+        text body
+        timestamptz sent_at
+    }
+```
+
+```mermaid
+erDiagram
+    APPOINTMENTS ||..o{ MEDICAL_RECORDS : appointment_id
+    USERS ||..o{ MEDICAL_RECORDS : patient_id
+    DOCTORS ||..o{ MEDICAL_RECORDS : doctor_id
+    DOCTORS ||..o{ DOCTOR_REVIEWS : doctor_id
+    USERS ||..o{ DOCTOR_REVIEWS : patient_id
+    MEDICAL_RECORDS ||--|| VITAL_SIGNS : embeds
+    MEDICAL_RECORDS ||--o{ PRESCRIPTIONS : embeds
+    MEDICAL_RECORDS ||--o{ LAB_RESULTS : embeds
+    DOCTOR_REVIEWS ||--o{ REVIEW_REPLIES : embeds
+
+    APPOINTMENTS {
+        bigint id PK
+    }
+
+    USERS {
+        bigint id PK
+    }
+
+    DOCTORS {
+        bigint id PK
+    }
+
+    MEDICAL_RECORDS {
+        ObjectId id PK
+        bigint appointment_id UK
+        bigint patient_id
+        bigint doctor_id
+        string doctor_name
+        string diagnosis
+        datetime created_at
+    }
+
+    VITAL_SIGNS {
+        string blood_pressure
+        float temp
+        int heart_rate
+    }
+
+    PRESCRIPTIONS {
+        string medicine_name
+        string dosage
+        string notes
+    }
+
+    LAB_RESULTS {
+        string test_name
+        string result
+        string file_url
+    }
+
+    DOCTOR_REVIEWS {
+        ObjectId id PK
+        bigint doctor_id
+        bigint patient_id
+        string patient_username
+        int rating
+        string comment
+        int helpful_count
+        datetime created_at
+    }
+
+    REVIEW_REPLIES {
+        ObjectId id PK
+        bigint user_id
+        string body
+        datetime created_at
+    }
+```
+
 
 ### PostgreSQL
 
-#### `users` — akun & autentikasi
+#### `roles`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | BIGSERIAL PK | |
-| username | VARCHAR UNIQUE | index untuk lookup login |
-| email | VARCHAR UNIQUE | index untuk lookup login |
-| password | VARCHAR | hash Bcrypt cost 12 |
-| role | VARCHAR FK → `roles.name` | `admin`/`doctor`/`receptionist`/`patient` |
-| is_active | BOOL | soft-disable akun |
-| created_at | TIMESTAMPTZ | |
+| `name` | `VARCHAR(20)` | Primary key; `admin`, `doctor`, `receptionist`, `patient` |
+| `description` | `VARCHAR(150)` | Deskripsi role |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `roles` — master role RBAC
+#### `users`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| name | VARCHAR PK | `admin` / `doctor` / `receptionist` / `patient` |
-| description | TEXT | |
+| `id` | `BIGSERIAL` | Primary key |
+| `username` | `VARCHAR(50)` | `NOT NULL`, unique |
+| `email` | `VARCHAR(255)` | `NOT NULL`, unique |
+| `password` | `VARCHAR(255)` | Hash bcrypt cost 12 |
+| `role` | `VARCHAR(20)` | Foreign key ke `roles.name` |
+| `is_active` | `BOOLEAN` | Default `TRUE` |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `permissions` — master permission
+#### `permissions`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| name | VARCHAR PK | contoh: `appointment:create`, `medical_record:write` |
-| description | TEXT | |
+| `name` | `VARCHAR(100)` | Primary key |
+| `description` | `VARCHAR(200)` | Deskripsi permission |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `role_permissions` — pemetaan role ↔ permission
+#### `role_permissions`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| role_name | VARCHAR PK, FK → `roles.name` | composite PK `(role_name, permission_name)` |
-| permission_name | VARCHAR PK, FK → `permissions.name` | dimuat ke memori sebagai permission set saat autentikasi JWT |
+| `role_name` | `VARCHAR(20)` | Foreign key ke `roles.name` |
+| `permission_name` | `VARCHAR(100)` | Foreign key ke `permissions.name` |
+| — | — | Composite primary key `(role_name, permission_name)` |
 
-#### `refresh_tokens` — sesi refresh token
+#### `refresh_tokens`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | BIGSERIAL PK | |
-| user_id | BIGINT FK → `users.id` ON DELETE CASCADE | semua token ikut terhapus saat user dihapus |
-| token_hash | TEXT UNIQUE | **hash SHA-256** dari refresh token, bukan nilai mentahnya — bocor sekalipun tidak bisa dipakai |
-| expires_at | TIMESTAMPTZ | TTL 7 hari (`JWT_REFRESH_TTL_DAYS`) |
-| revoked_at | TIMESTAMPTZ NULL | NULL = masih aktif; diisi saat refresh (rotasi) & logout |
-| created_at | TIMESTAMPTZ | |
+| `id` | `BIGSERIAL` | Primary key |
+| `user_id` | `BIGINT` | Foreign key ke `users.id`, `ON DELETE CASCADE` |
+| `token_hash` | `TEXT` | Unique; hash SHA-256 |
+| `expires_at` | `TIMESTAMPTZ` | TTL default 7 hari |
+| `revoked_at` | `TIMESTAMPTZ` | Nullable |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `doctors` — profil medis
+#### `doctors`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | SERIAL PK | |
-| user_id | INT FK → `users.id` UNIQUE | 1-to-1 dengan users ber-role doctor |
-| name | VARCHAR | |
-| specialization | VARCHAR | |
-| phone | VARCHAR | |
+| `id` | `SERIAL` | Primary key |
+| `user_id` | `BIGINT` | Unique foreign key ke `users.id`, `ON DELETE CASCADE` |
+| `name` | `VARCHAR(100)` | `NOT NULL` |
+| `specialization` | `VARCHAR(100)` | `NOT NULL` |
+| `phone` | `VARCHAR(20)` | `NOT NULL` |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `doctor_schedules` — jadwal & kuota
+#### `doctor_schedules`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | SERIAL PK | |
-| doctor_id | INT FK → `doctors.id` | |
-| day_of_week | SMALLINT | 0=Minggu … 6=Sabtu |
-| start_time / end_time | TIME | jam praktik |
-| quota | INT | kuota harian |
-| booked_count | INT | di-increment saat booking, `CHECK (booked_count <= quota)` |
-| version | INT | optimistic locking admin (mulai 0, +1 tiap update) |
+| `id` | `SERIAL` | Primary key |
+| `doctor_id` | `BIGINT` | Foreign key ke `doctors.id`, `ON DELETE CASCADE` |
+| `day_of_week` | `SMALLINT` | `0` = Minggu sampai `6` = Sabtu |
+| `start_time` | `TIME` | Sebelum `end_time` |
+| `end_time` | `TIME` | Setelah `start_time` |
+| `quota` | `INT` | `CHECK (quota > 0)` |
+| `version` | `INT` | Default `0`, optimistic locking |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
 
-#### `appointments` — booking antrean
+#### `schedule_counters`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | BIGSERIAL PK | |
-| patient_id | INT FK → `users.id` | |
-| schedule_id | INT FK → `doctor_schedules.id` | |
-| appointment_date | DATE | tanggal kunjungan |
-| queue_number | INT | dialokasi atomik dalam transaksi |
-| status | VARCHAR | `booked` / `checked_in` / `completed` / `cancelled` |
-| created_at | TIMESTAMPTZ | |
+| `schedule_id` | `BIGINT` | Bagian primary key; foreign key ke `doctor_schedules.id` |
+| `schedule_date` | `DATE` | Bagian primary key |
+| `booked_count` | `INT` | Default `0`, `CHECK (booked_count >= 0)` |
 
+#### `appointments`
 
-#### `outbox` — event domain (Transactional Outbox Pattern)
-
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | BIGSERIAL PK | |
-| event_type | VARCHAR | mis. `appointment.created` |
-| payload | JSONB | isi event |
-| created_at | TIMESTAMPTZ | |
-| published_at | TIMESTAMPTZ NULL | NULL = belum terkirim; relay baca `SKIP LOCKED` → job Asynq → set `published_at` |
+| `id` | `BIGSERIAL` | Primary key |
+| `patient_id` | `BIGINT` | Foreign key ke `users.id` |
+| `schedule_id` | `BIGINT` | Foreign key ke `doctor_schedules.id` |
+| `appointment_date` | `DATE` | Tanggal kunjungan |
+| `queue_number` | `INT` | `CHECK (queue_number > 0)` |
+| `status` | `VARCHAR(20)` | `booked`, `checked_in`, `completed`, `cancelled` |
+| `checked_in_at` | `TIMESTAMPTZ` | Nullable |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
+| — | — | Unique `(schedule_id, appointment_date, queue_number)` |
 
-#### `notifications` — audit pengiriman worker
+#### `outbox`
 
-| Kolom | Tipe | Catatan |
+| Kolom | Tipe | Constraint/catatan |
 | --- | --- | --- |
-| id | BIGSERIAL PK | |
-| outbox_id | BIGINT UNIQUE FK → `outbox.id` | idempotensi consumer: job ganda ditolak DB |
-| user_id | FK → `users.id` | penerima |
-| channel | VARCHAR | `email` / `sms` |
-| subject / body | VARCHAR / TEXT | |
-| sent_at | TIMESTAMPTZ | |
+| `id` | `BIGSERIAL` | Primary key |
+| `event_type` | `VARCHAR(100)` | `appointment.created` |
+| `payload` | `JSONB` | Payload event |
+| `created_at` | `TIMESTAMPTZ` | Default `NOW()` |
+| `published_at` | `TIMESTAMPTZ` | Nullable |
+
+#### `notifications`
+
+| Kolom | Tipe | Constraint/catatan |
+| --- | --- | --- |
+| `id` | `BIGSERIAL` | Primary key |
+| `outbox_id` | `BIGINT` | Unique foreign key ke `outbox.id` |
+| `user_id` | `BIGINT` | Foreign key ke `users.id`, `ON DELETE CASCADE` |
+| `channel` | `VARCHAR(20)` | `email` atau `sms` |
+| `subject` | `VARCHAR(200)` | Subjek notification |
+| `body` | `TEXT` | Isi notification |
+| `sent_at` | `TIMESTAMPTZ` | Nullable |
 
 ### MongoDB
 
-#### `medical_records` — RME pasien
+#### `medical_records`
 
-| Field | Tipe |
-| --- | --- |
-| _id | ObjectId |
-| appointment_id / patient_id / doctor_id / doctor_name | Number / String |
-| diagnosis | String |
-| symptoms | Array of String |
-| vital_signs | Object (`blood_pressure`, `temp`, `heart_rate`) |
-| prescriptions | Array of Object (`medicine_name`, `dosage`, `notes`) |
-| lab_results | Array of Object (`test_name`, `result`, `file_url`) |
-| created_at | ISODate |
+| Field BSON | Tipe | Constraint/catatan |
+| --- | --- | --- |
+| `_id` | `ObjectId` | Primary document ID |
+| `appointment_id` | Number | Unique |
+| `patient_id` | Number | ID patient |
+| `doctor_id` | Number | ID doctor |
+| `doctor_name` | String | Nama dokter |
+| `diagnosis` | String | Diagnosis |
+| `symptoms` | Array of String | Gejala |
+| `vital_signs` | Object | `blood_pressure`, `temp`, `heart_rate` |
+| `prescriptions` | Array of Object | `medicine_name`, `dosage`, `notes` |
+| `lab_results` | Array of Object | `test_name`, `result`, `file_url` |
+| `created_at` | Date | Waktu dibuat |
 
-#### `doctor_reviews` — ulasan & rating
+#### `doctor_reviews`
 
-| Field | Tipe |
-| --- | --- |
-| _id | ObjectId |
-| doctor_id / patient_id | Number |
-| patient_username | String |
-| rating | Number 1–5 |
-| comment | String |
-| tags | Array of String |
-| replies | Array of Object (`_id`, `user_id`, `body`, `created_at`) |
-| helpful_count | Number |
-| helpful_by | Array of Number |
-| created_at | ISODate |
+| Field BSON | Tipe | Constraint/catatan |
+| --- | --- | --- |
+| `_id` | `ObjectId` | Primary document ID |
+| `doctor_id` | Number | ID doctor |
+| `patient_id` | Number | ID patient |
+| `patient_username` | String | Username patient |
+| `rating` | Number | Nilai 1–5 |
+| `comment` | String | Isi review |
+| `tags` | Array of String | Tag review |
+| `replies` | Array of Object | `_id`, `user_id`, `body`, `created_at` |
+| `helpful_count` | Number | Jumlah helpful |
+| `helpful_by` | Array of Number | User yang memberi helpful |
+| `created_at` | Date | Waktu dibuat |
 
 ## Anggota & Peran
 
